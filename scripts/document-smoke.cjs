@@ -28,13 +28,38 @@ async function main(){
    await page.getByRole('link',{name:'Pay invoice'}).waitFor();
    assert.equal(await page.getByRole('link',{name:'Pay invoice'}).getAttribute('href'),'https://square.link/u/qa-example');
    assert.match(await page.locator('.total').innerText(),/260\.00/);
-   for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate']]){
+   for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate'],['statement',customer,'Account statement']]){
      await page.goto(origin+'/desk.html#doc/'+kind+'/'+key);
      await page.getByRole('heading',{name:new RegExp('^'+title+'$','i'),level:1}).waitFor();
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
      const want='https://www.okheatair.com/desk.html#doc/'+kind+'/'+key;
      assert.equal(scan(await page.locator('.qr svg').screenshot()),want);
+     const downloadReady=page.waitForEvent('download');
+     await page.getByRole('button',{name:'Download PDF',exact:true}).click();
+     const download=await downloadReady,target=path.join(tmp,kind+'.pdf');
+     await download.saveAs(target);assert.match(download.suggestedFilename(),/^Fox-.+\.pdf$/);
+     const pdfText=execFileSync('pdftotext',[target,'-'],{encoding:'utf8'});
+     assert.ok(pdfText.includes(title)&&pdfText.includes('QA Client'),kind+' download has the document text');
      if(kind==='invoice'){
+       assert.match(pdfText,/260\.00/);
+       const emailReady=page.waitForEvent('download');
+       await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true}));
+       await page.getByRole('button',{name:'Email PDF'}).click();
+       const emailDraft=await emailReady,eml=path.join(tmp,'mail.eml');await emailDraft.saveAs(eml);
+       const mime=fs.readFileSync(eml,'utf8');
+       const attach=mime.split('Content-Disposition: attachment;')[1].split('base64\r\n\r\n')[1].split('\r\n--')[0];
+       assert.deepEqual(Buffer.from(attach,'base64'),fs.readFileSync(target));
+       await page.evaluate(()=>{
+         Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});
+         Object.defineProperty(navigator,'share',{value:args=>{window.sharedFile=args.files[0].name;return Promise.resolve();},configurable:true});
+         window.print=()=>{window.printCalled=true;};
+       });
+       await page.getByRole('button',{name:'Email PDF'}).click();
+       assert.equal(await page.evaluate(()=>window.sharedFile),download.suggestedFilename());
+       await page.getByRole('button',{name:'Print',exact:true}).click();
+       assert.ok(await page.evaluate(()=>window.printCalled));
+       execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','150','-png',target,path.join(tmp,'export')]);
+       assert.equal(scan(fs.readFileSync(path.join(tmp,'export.png'))),want);
        await page.pdf({path:path.join(tmp,'invoice.pdf'),preferCSSPageSize:true,printBackground:true});
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','130','-png',path.join(tmp,'invoice.pdf'),path.join(tmp,'paper')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);

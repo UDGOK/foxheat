@@ -25,14 +25,15 @@
     const ws=await api('workspace'),{kind,id}=ref;
     const field=['quote','agreement'].includes(kind)?await api('field',{operation:'view'}):null;
     const records={invoice:ws.bills,estimate:ws.bills,'work-order':ws.jobs,plan:ws.plans,quote:field?.quotes,agreement:field?.agreements};
-    const item=records[kind]?.find(r=>r.id===id);
+    const statementOwner=kind==='statement'&&(ws.me.role==='Manager'||ws.me.id===id)&&ws.people.find(p=>p.id===id&&p.role==='Client');
+    const item=statementOwner?{client:id}:records[kind]?.find(r=>r.id===id);
     if(!item||(kind==='invoice'&&item.type!=='Invoice')||(kind==='estimate'&&item.type!=='Estimate'))throw Error('This document is unavailable for the signed-in account.');
     const job=kind==='work-order'?item:ws.jobs.find(j=>j.id===item.job);
     const site=ws.sites.find(s=>s.id===(item.site||job?.site));
     const person=id=>ws.people.find(p=>p.id===id)?.name||field?.people.find(p=>p.id===id)?.name;
     const client=person(item.client||site?.client)||ws.me.role==='Client'&&ws.me.name||'Customer';
-    const name={invoice:'Invoice',estimate:'Service estimate','work-order':'Work order',quote:'Service quote',agreement:'Maintenance agreement',plan:'Maintenance plan'}[kind];
-    const tag={invoice:'INV',estimate:'EST','work-order':'WO',quote:'QT',agreement:'MA',plan:'MP'}[kind]+'-'+(item.number||id.slice(0,8).toUpperCase());
+    const name={statement:'Account statement',invoice:'Invoice',estimate:'Service estimate','work-order':'Work order',quote:'Service quote',agreement:'Maintenance agreement',plan:'Maintenance plan'}[kind];
+    const tag={statement:'ST',invoice:'INV',estimate:'EST','work-order':'WO',quote:'QT',agreement:'MA',plan:'MP'}[kind]+'-'+(item.number||id.slice(0,8).toUpperCase());
     const sub=job?'WO-'+job.number+' · '+job.title:site?.address||'';
     let meta=detail(kind==='invoice'?'Billed to':'Customer',client,site?.name)+detail('Service property',site?.address||site?.name,sub);
     let content='',qrTitle='Scan for document details';
@@ -48,6 +49,11 @@
       if(kind==='invoice'&&due>0&&!actions.length)content+='<p class="note">For payment arrangements, call <a href="tel:+19188073829">(918) 807-3829</a> and reference '+esc(tag)+'.</p>';
       if(kind==='estimate'&&ws.me.role==='Client'&&!item.decision)action('Review estimate','/desk.html?bill='+encodeURIComponent(id),true);
       if(item.payments.length)content+=h('Payments received')+item.payments.map(p=>row(money(p.cents),p.reference,date(p.at))).join('');
+    }else if(kind==='statement'){
+      const invoices=ws.bills.filter(b=>b.type==='Invoice'&&b.client===id).sort((a,b)=>a.due.localeCompare(b.due));
+      const outstanding=b=>b.total-b.payments.reduce((s,p)=>s+p.cents,0);
+      meta=detail('Customer',statementOwner.name,statementOwner.email)+detail('Statement date',new Date().toLocaleDateString('en-US',{timeZone:'America/Chicago'}));
+      content=h('Invoices')+'<table><thead><tr><th>Invoice</th><th>Due</th><th>Total</th><th>Balance</th></tr></thead><tbody>'+invoices.map(b=>'<tr><td>'+esc('INV-'+b.number)+'</td><td>'+esc(date(b.due))+'</td><td>'+money(b.total)+'</td><td>'+money(outstanding(b))+'</td></tr>').join('')+'</tbody></table>'+total('Balance due',money(invoices.reduce((s,b)=>s+outstanding(b),0)))+h('Service properties')+ws.sites.filter(s=>s.client===id&&!s.removedFromCustomer).map(s=>row(s.name,s.address)).join('');
     }else if(kind==='work-order'){
       content=h('Scope of work')+row(item.title,item.details,item.category+' · '+item.priority)+h('Visit')+row(item.day?date(item.day)+' · '+item.start+' CT':'Awaiting dispatch',item.day?item.duration+' minutes · '+(person(item.tech)||'Unassigned'):'Preferred date: '+(date(item.preferred)||'Unspecified'),item.status)+h('Progress history')+item.history.map(x=>row(x.text,x.by,date(x.at))).join('');
       action('Work order details','/desk.html?workOrder='+encodeURIComponent(id));
@@ -70,8 +76,10 @@
     const qr=qrcode(0,'M');qr.addData(portal,'Byte');qr.make();
     const qrSvg=qr.createSvgTag({cellSize:4,margin:16,scalable:true});
     document.title=tag+' · '+name+' | Fox Heat & Air';
-    root.innerHTML='<header class="mast"><div class="brand"><img src="/fox-mark.webp" alt=""><div><strong>FOX HEAT &amp; AIR</strong><small>Glenpool / Oklahoma</small></div></div><span class="ref">'+esc(tag)+'</span></header><h1>'+name+'</h1><div class="subtitle">'+esc(({invoice:'Service invoice',estimate:'Estimate',quote:'Repair authorization','work-order':'Service visit',agreement:'Seasonal service plan',plan:'Preventive maintenance'})[kind])+' / Field services</div><section class="document-body"><img class="watermark" src="/fox-mark.webp" alt=""><div class="meta">'+meta+'</div>'+content+'</section><div class="document-end"><div class="qr">'+qrSvg+'<div><b>'+qrTitle+'</b><small>Sign in to your Fox client portal.</small></div></div><div class="brand-foot"><strong>(918) 807-3829</strong>www.okheatair.com</div></div><footer>Fox Heat &amp; Air · '+esc(tag)+'</footer>';
-    toolbar.innerHTML=actions.join('')+'<button type="button" id="print">Print / Save PDF</button>';
-    document.querySelector('#print').onclick=async()=>{await Promise.all([...root.images].map(img=>img.decode().catch(()=>{})));window.print();};
+    root.innerHTML='<header class="mast"><div class="brand"><img src="/fox-mark.webp" alt=""><div><strong>FOX HEAT &amp; AIR</strong><small>Glenpool / Oklahoma</small></div></div><span class="ref">'+esc(tag)+'</span></header><h1>'+name+'</h1><div class="subtitle">'+esc(({statement:'Account summary',invoice:'Service invoice',estimate:'Estimate',quote:'Repair authorization','work-order':'Service visit',agreement:'Seasonal service plan',plan:'Preventive maintenance'})[kind])+' / Field services</div><section class="document-body"><img class="watermark" src="/fox-mark.webp" alt=""><div class="meta">'+meta+'</div>'+content+'</section><div class="document-end"><div class="qr">'+qrSvg+'<div><b>'+qrTitle+'</b><small>Sign in to your Fox client portal.</small></div></div><div class="brand-foot"><strong>(918) 807-3829</strong>www.okheatair.com</div></div><footer>Fox Heat &amp; Air · '+esc(tag)+'</footer>';
+    toolbar.innerHTML=actions.join('')+'<button type="button" id="print">Print</button><button type="button" id="download-pdf" disabled>Download PDF</button><button type="button" id="email-pdf" disabled>Email PDF</button><small role="status" id="export-status"></small>';
+    document.querySelector('#print').onclick=()=>window.print();
+    if(!window.FoxExport){document.querySelector('#export-status').textContent='Use Print, or reload to prepare the downloadable PDF.';return;}
+    FoxExport.prepare({root,qr,tag,name,portal}).catch(()=>{document.querySelector('#export-status').textContent='PDF preparation failed. Use Print or reload this document to try again.';});
   }catch(err){root.textContent=err.message;toolbar.replaceChildren();}
 })();

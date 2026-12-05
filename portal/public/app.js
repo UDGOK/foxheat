@@ -110,7 +110,7 @@ function statement(id){
  const bills=data.bills.filter(b=>b.client===id&&b.type==='Invoice').sort((a,b)=>a.due.localeCompare(b.due));
  const sites=data.sites.filter(s=>s.client===id);
  const rows=bills.map(b=>'<tr><td>'+e(docsLabel(b))+'</td><td>'+e(dateText(b.due))+'</td><td>'+money(b.total)+'</td><td>'+money(amountOpen(b))+'</td></tr>').join('');
- dialog('Account statement', '<p class="facts">'+e(person(id))+'<br>As of '+e(centralDay())+'</p><h3>Balance '+money(bills.reduce((n,b)=>n+amountOpen(b),0))+'</h3><table class="billtable"><thead><tr><th>Invoice</th><th>Due</th><th>Total</th><th>Balance</th></tr></thead><tbody>'+rows+'</tbody></table><h3>Service properties</h3>'+sites.map(s=>'<p>'+e(s.name)+' · '+e(s.address)+'</p>').join('')+'<div class="actions">'+button('Print / Save PDF','print')+'</div>');
+ dialog('Account statement', '<p class="facts">'+e(person(id))+'<br>As of '+e(centralDay())+'</p><h3>Balance '+money(bills.reduce((n,b)=>n+amountOpen(b),0))+'</h3><table class="billtable"><thead><tr><th>Invoice</th><th>Due</th><th>Total</th><th>Balance</th></tr></thead><tbody>'+rows+'</tbody></table><h3>Service properties</h3>'+sites.map(s=>'<p>'+e(s.name)+' · '+e(s.address)+'</p>').join('')+'<div class="actions">'+FoxDocuments.link('statement',id,'Print, download or email statement')+'</div>');
 }
 
 function managerDesk(){

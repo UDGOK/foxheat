@@ -97,6 +97,22 @@ async function main(){
     await dialog.getByRole('button',{name:'Save properties'}).click();
     await dialog.getByRole('button',{name:/West Warehouse/}).waitFor();
     await dialog.getByRole('button',{name:/East Warehouse/}).waitFor();
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByRole('button',{name:'Hourly rates',exact:true}).click();
+    for(const [i,rate] of ['155','125','99'].entries())await dialog.locator('[name=tier'+i+']').fill(rate);
+    await dialog.getByRole('button',{name:'Save hourly rates'}).click();
+    await page.getByRole('button',{name:/Mobile test customer/}).click();
+    await dialog.getByRole('button',{name:'Customer billing rate'}).click();
+    await dialog.getByLabel('Hourly rate tier').selectOption('2');
+    await dialog.getByRole('button',{name:'Save customer rate'}).click();
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByRole('navigation').getByRole('button',{name:'Billing',exact:true}).click();
+    await page.getByRole('button',{name:'New document'}).click();
+    await dialog.getByRole('button',{name:'Add hourly labor'}).click();
+    await dialog.getByLabel('Labor hours').fill('1.25');
+    await dialog.getByRole('button',{name:'Save document'}).click();
+    await dialog.getByText('Service labor',{exact:true}).waitFor();
+    assert.match(await dialog.innerText(),/156\.25/);
     assert.deepEqual(errors,[]);console.log('Mobile navigation, layout, account, property, and service request passed at 390 × 844.');
   }finally{await browser.close();}
 }

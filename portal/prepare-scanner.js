@@ -6,3 +6,5 @@ while(!fs.existsSync(path.join(dir,'umd','zxing-browser.min.js'))){
 fs.copyFileSync(path.join(dir,'umd','zxing-browser.min.js'),path.join(__dirname,'public','fox-barcode.js'));
 
 fs.copyFileSync(require.resolve('qrcode-generator'),path.join(__dirname,'public','fox-qr.js'));
+
+fs.copyFileSync(require.resolve('pdf-lib/dist/pdf-lib.min.js'),path.join(__dirname,'public','fox-pdf.js'));
