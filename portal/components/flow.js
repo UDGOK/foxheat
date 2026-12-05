@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { photographicStage } from './cinematography';
 import { airCurrent } from './air-current';
+import { buildTravel } from './travel';
 import { equipment } from './equipment';
 
 export function createFlow(canvas, isHeating, inspection) {
@@ -22,6 +23,8 @@ export function createFlow(canvas, isHeating, inspection) {
   rim.position.set(4,2,-2);
   scene.add(sky,key,rim);
   const {models,fan}=equipment();
+  const travel=buildTravel(scene,models);
+  let started=null, startStation=0;
   const anchors=[document.querySelector('.opening'),...document.querySelectorAll('.chapter')];
   const plates=photographicStage(anchors.slice(1));
   const aim=new T.Vector2(),drift=new T.Vector2();
@@ -54,21 +57,32 @@ export function createFlow(canvas, isHeating, inspection) {
     return offsets.length-1;
   }
   function render(ms){
+    canvas.closest('.tour').classList.add('flight-ready');
     const p=Math.max(0,progress()),time=reduced.matches?0:ms*.001;
-    camera.position.z=7-10*(reduced.matches?Math.round(p):p);
+    if(started===null){started=ms;startStation=Math.round(p);}
+    const intro=reduced.matches||Math.abs(startStation-p)>.35?0:1-T.MathUtils.smoothstep((ms-started)/3500,0,1);
+    const approach=reduced.matches?0:Math.sin(p*Math.PI);
+    camera.position.z=7-10*(reduced.matches?Math.round(p):p)+intro*(startStation===1?4:1.75);
+    camera.position.x=approach*.66+intro*.65;
+    camera.position.y=approach*.22+intro*.36;
+    camera.rotation.set(-approach*.055,-approach*.16,approach*.036);
+    travel(p,time,width,canvas.clientHeight,reduced.matches,intro);
+    canvas.dataset.chapter=String(Math.round(p));
+    canvas.dataset.cameraZ=camera.position.z.toFixed(2);
     const station=Math.round(p);
     const hot=station===2||(station===0&&isHeating());
     drift.lerp(aim,.045);
     air.clock.value=time;air.eye.value=camera.position.z;
     air.warmth.value=T.MathUtils.lerp(air.warmth.value,hot?1:0,reduced.matches?1:.09);
-    air.strength.value=station<=2?1.45:.43;
+    air.strength.value=station<=2?2.8:1.25;
     pointMaterial.opacity=station<=2?.55:.26;
     pointMaterial.color.setHex(hot?0xffc49c:0xdaf2e9);
     models.forEach((m,i)=>{
-      m.visible=Math.abs(p-i-1)<.99 && inspection()===anchors[i+1].id;
-      m.rotation.set(.09+.04*drift.y,-.32+.12*Math.sin(time*.28)+.23*drift.x,0);
+      m.visible=Math.abs(p-i-1)<1.18;
+      const orbit=inspection()===anchors[i+1].id?.62:.23;
+      m.rotation.set(.09+.07*drift.y,-.36+orbit*Math.sin(time*.48)+.23*drift.x+(p-i-1)*.8,0);
     });
-    fan.rotation.z=time*2.6;
+    fan.rotation.z=time*5.8;
     for(let i=0;i<positions.count;i++){
       const z=camera.position.z-((i*.713+time*1.9)%22);
       const [x,y]=stream(z,i%19-9,time);
@@ -90,7 +104,7 @@ export function createFlow(canvas, isHeating, inspection) {
     models.forEach(m=>{
       m.position.x=width<=650?0:.42*halfHeight*camera.aspect;
       m.position.y=width<=650?halfHeight*.38:0;
-      m.scale.setScalar(width<=650?Math.min(.86,camera.aspect*1.55):1.18);
+      m.scale.setScalar(width<=650?Math.min(1.08,camera.aspect*1.95):1.32);
     });
     refresh();
   }
@@ -99,6 +113,7 @@ export function createFlow(canvas, isHeating, inspection) {
   window.addEventListener('scroll',scroll,{passive:true});
   document.addEventListener('visibilitychange',refresh);reduced.addEventListener('change',refresh);resize();
   return {refresh,dispose(){
+    canvas.closest('.tour')?.classList.remove('flight-ready');
     cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('scroll',scroll);
     document.removeEventListener('visibilitychange',refresh);reduced.removeEventListener('change',refresh);
     const assets=new Set();scene.traverse(obj=>{if(obj.geometry)assets.add(obj.geometry);if(obj.material)assets.add(obj.material);});

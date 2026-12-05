@@ -1,11 +1,13 @@
 import Head from 'next/head';
 import { useState } from 'react';
 import { services } from '../components/services';
+import useFlight from '../components/useFlight';
 import Airflow from '../components/Airflow';
 
 export default function Home() {
   const [heating, setHeating] = useState(false);
   const [inspecting, setInspecting] = useState('');
+  const [playing,setPlaying]=useFlight();
   const mode = heating ? 'Heating' : 'Cooling';
 
   return <div className={heating ? "warm tour" : "tour"}>
@@ -15,6 +17,7 @@ export default function Home() {
       <link rel="icon" href="/icon.png" />
       <link rel="stylesheet" href="/comfort.css" />
     </Head>
+    {playing && <button className="flight-control" onClick={()=>setPlaying(false)}>Pause flight Ⅱ</button>}
     <header>
       <a className="brand" href="/"><img src="/fox-mark.webp" alt="" /><b>FOX</b> HEAT &amp; AIR</a>
       <nav><a href="/desk.html?service=maintenance">Building maintenance</a><a href="/desk.html">Client login ↗</a></nav>
@@ -27,7 +30,7 @@ export default function Home() {
         <p>Heating, cooling &amp; building maintenance.</p>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
-      <a className="explore" href="#cooling">Explore services ↓</a>
+      <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
       <aside aria-label="Comfort dial">
         <div className="dial">
           <strong>{heating ? '74°' : '72°'}</strong><small>{mode.toUpperCase()}</small>
@@ -48,7 +51,8 @@ export default function Home() {
         <div className="copy"><div className="eyebrow">FOX SERVICE COLLECTION · {String(i+1).padStart(2,'0')} / 06</div>
           <h2>{title}</h2><p>{description}</p>
           <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>
-          <button className="inspect" aria-pressed={inspecting===id} onClick={()=>setInspecting(inspecting===id?'':id)}>{inspecting===id?'Return to scene':'View 3D model'}</button>
+          <button className="inspect" aria-pressed={inspecting===id} onClick={()=>setInspecting(inspecting===id?'':id)}>{inspecting===id?'Return to scene':'Inspect in 3D'}</button>
+          {!playing && <button className="play-from" onClick={()=>setPlaying(true)}>Play guided flight ▸</button>}
           <a className="next" href={i+1<services.length?'#'+services[i+1][0]:'#start'}>{i+1<services.length?'Next · '+services[i+1][1]+' ↓':'Back to the entrance ↑'}</a>
         </div>
       </article>)}
