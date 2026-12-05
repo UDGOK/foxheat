@@ -1,0 +1,29 @@
+name: Capture portal pictures
+on: [push]
+permissions:
+  contents: write
+jobs:
+  capture:
+    if: github.ref_name == 'portal-pictures'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core --no-audit --no-fund
+          node scripts/setup.js preview@example.test > /dev/null
+          npm run local > /tmp/fox.log 2>&1 &
+          sleep 2
+          mkdir -p pictures
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node <<'JS'
+          const {chromium}=require('playwright-core');process.loadEnvFile('.env');
+          (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']}); const p=await b.newPage({viewport:{width:1440,height:900}});const base='http://localhost:4173';await p.goto(base);await p.getByRole('heading',{name:'Welcome back'}).waitFor();await p.locator('.herofox').evaluate(i=>i.decode());await p.screenshot({path:'pictures/sign-in.jpg',quality:88});await p.getByLabel('Email address').fill(process.env.FOX_MANAGER_EMAIL);await p.getByLabel('Password',{exact:true}).fill(process.env.FOX_MANAGER_PASSWORD);await p.getByRole('button',{name:'Sign in',exact:true}).click();await p.getByRole('heading',{name:'Dispatch overview'}).waitFor();
+          const cmd=async(action,data)=>{const r=await p.request.post(base+'/api/fox/command',{headers:{'X-Fox-Portal':'service-desk'},data:{action,data}});if(!r.ok())throw Error(await r.text());return r.json()};let d=await cmd('account',{role:'Client',name:'Cedar Square',email:'cedar@example.test'});const c=d.people.find(a=>a.role==='Client');d=await cmd('account',{role:'Technician',name:'Alex Rivera',email:'alex@example.test',password:'sample-tech-password'});const t=d.people.find(a=>a.role==='Technician');d=await cmd('site',{client:c.id,name:'Cedar Square Offices',address:'100 Example Avenue'});const site=d.sites[0].id;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());for(const [title,category,priority,start] of [['Inspect rooftop air handler','Heating & air','Urgent','09:00'],['Replace return-air filters','Building maintenance','Routine','11:30'],['Investigate lobby cooling','Heating & air','Priority','']]){d=await cmd('job',{site,title,category,priority});let j=d.jobs.find(x=>x.title===title);if(start)await cmd('dispatch',{id:j.id,version:j.version,tech:t.id,day:today,start,duration:60});}await cmd('plan',{site,title:'Quarterly HVAC inspection',category:'Inspection',interval:90,due:today});await cmd('bill',{job:d.jobs[0].id,type:'Invoice',lines:[{description:'Preventive service visit',qty:1,cents:38500}],due:today});await p.reload();await p.getByText('Investigate lobby cooling').first().waitFor();await p.screenshot({path:'pictures/dispatch.jpg',quality:88});await p.setViewportSize({width:390,height:844});await p.getByRole('navigation').getByRole('button',{name:'Schedule',exact:true}).click();await p.getByRole('heading',{name:'Schedule',exact:true}).waitFor();await p.screenshot({path:'pictures/mobile-schedule.jpg',quality:90});await b.close()})().catch(e=>{console.error(e);process.exit(1)})
+          JS
+          git config user.name "Fox portal preview"
+          git config user.email "preview@example.test"
+          git add pictures
+          git commit -m "Save portal screenshots with fictional service records"
+          git push
