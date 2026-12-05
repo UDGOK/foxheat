@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "predev": "node prepare-scanner.js",
     "dev": "next dev",
     "build": "node prepare-scanner.js && next build --webpack && node verify-release.js",
     "start": "next start"
@@ -11,6 +12,7 @@
     "@vercel/functions": "^3.0.0",
     "@zxing/browser": "0.1.5",
     "knex": "^3.1.0",
+    "qrcode-generator": "1.4.4",
     "pg": "^8.16.3",
     "three": "0.160.0",
     "next": "^16.0.0",

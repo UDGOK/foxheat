@@ -18,11 +18,12 @@ const jobList=()=>data.jobs.map(j=>[j.id,'WO-'+j.number+' · '+j.title]);
 const techs=()=>data.people.filter(t=>t.role==='Technician').map(t=>[t.id,t.name]);
 async function api(operation,fields={}){
  const r=await fetch('/api/fox/field',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-Fox-Portal':'service-desk','Content-Type':'application/json'},body:JSON.stringify({operation,data:fields})});
- if(r.status===401){location.replace('/desk.html?field=1');throw Error('Please sign in.');}
+ if(r.status===401){location.replace('/desk.html?field=1'+(/^#sign\/[a-z0-9_-]{1,120}$/i.test(location.hash)?location.hash:''));throw Error('Please sign in.');}
  const out=await r.json();if(!r.ok)throw Error(out.error?.message||out.error||'Request failed.');return out;
 }
 function stopScan(){if(tracks)tracks.getTracks().forEach(t=>t.stop());tracks=null;}
 function paint(){
+ document.body.classList.toggle('client-standard',data.me.role==='Client');
  stopScan();strokes=[];
  const names=staff()?['Equipment','Quotes','Inventory','Agreements','Leads',...(manager()?['Routes']:[])]:['Equipment','Quotes','Agreements'];
  if(!names.includes(section))section='Equipment';
@@ -41,7 +42,7 @@ function quotes(){
  const prices=data.prices.map(p=>[p.id,p.name+' · '+money(p.cents)]);
  return (manager()?form('Add or update flat-rate item','price',inp('Item name','name')+inp('Flat price ($)','price','number','min=".01" step=".01" required')):'')+
  (staff()?form('Build field quote','quote',sel('Work order','job',jobList())+['Good','Better','Best'].map((k,i)=>sel(k,'tier'+i,prices)).join('')+inp('Illustrative APR (%)','rate','number','min="0" max="100" step=".01" value="0" required')+inp('Term (months)','months','number','min="1" max="360" value="36" required'),'Create quote'):'')+
- items(data.quotes,q=>card('WO-'+(data.jobs.find(j=>j.id===q.job)?.number||'')+' · '+site(q.site),q.choices.map(c=>'<p><b>'+c.tier+'</b> · '+esc(c.item)+' · '+money(c.cents)+' · '+money(monthly(c.cents,q.apr,q.months))+'/mo</p>').join('')+'<small>Illustrative payment at '+esc(q.apr/100)+'% APR over '+esc(q.months)+' months. Financing requires separate approval.</small><p>'+(q.signed?esc(q.selected+' accepted by '+q.signer+' · '+fmt(q.signedAt))+' '+act('View signature','signature',q.id):act('Choose and sign','sign',q.id))+'</p>'),'No field quotes.');
+ items(data.quotes,q=>card('WO-'+(data.jobs.find(j=>j.id===q.job)?.number||'')+' · '+site(q.site),q.choices.map(c=>'<p><b>'+c.tier+'</b> · '+esc(c.item)+' · '+money(c.cents)+' · '+money(monthly(c.cents,q.apr,q.months))+'/mo</p>').join('')+'<small>Illustrative payment at '+esc(q.apr/100)+'% APR over '+esc(q.months)+' months. Financing requires separate approval.</small><p>'+(q.signed?esc(q.selected+' accepted by '+q.signer+' · '+fmt(q.signedAt))+' '+act('View signature','signature',q.id):act('Choose and sign','sign',q.id))+' '+FoxDocuments.link('quote',q.id,'View / print quote')+'</p>'),'No field quotes.');
 }
 function inventory(){
  const bins=[...new Set(data.parts.flatMap(r=>r.locations.map(l=>l.name)))].map(n=>[n,n]);
@@ -53,7 +54,7 @@ function inventory(){
 function agreements(){
  const soon=new Date(data.day+'T12:00Z');soon.setUTCDate(soon.getUTCDate()+30);
  return (manager()?form('Create maintenance agreement','agreement',inp('Agreement name','name')+sel('Customer work order','job',jobList())+sel('Seasonal visit technician','tech',techs())+inp('First tune-up','visit','date')+inp('Visit time CT','start','time','value="09:00" required')+inp('Duration in minutes','duration','number','min="15" max="720" value="60" required')+inp('Months between tune-ups','visitMonths','number','value="6" min="1" max="12" required')+inp('First invoice date','bill','date')+inp('Invoice amount ($)','price','number','min=".01" step=".01" required')+inp('Invoice every (months)','billMonths','number','min="1" max="12" value="1" required')+inp('Agreement end / renewal','renew','date')):'')+
- items(data.agreements,a=>card(a.name+' · '+site(a.site),'<p>'+money(a.amount)+' every '+a.billMonths+' month(s) · next invoice '+esc(a.nextBill)+'<br>Next tune-up to schedule '+esc(a.nextVisit)+' · renewal '+esc(a.renew)+'</p>'+(!a.active?'Ended':a.renew<=soon.toISOString().slice(0,10)?'<p class="alert">Renewal needs attention</p>':'')+(manager()?form('Extend agreement','renew',inp('New end date','renew','date')+'<input type="hidden" name="id" value="'+esc(a.id)+'">')+(a.active?act('End agreement','end-agreement',a.id):''):'')),'No agreements.');
+ items(data.agreements,a=>card(a.name+' · '+site(a.site),'<p>'+money(a.amount)+' every '+a.billMonths+' month(s) · next invoice '+esc(a.nextBill)+'<br>Next tune-up to schedule '+esc(a.nextVisit)+' · renewal '+esc(a.renew)+'</p>'+(!a.active?'Ended':a.renew<=soon.toISOString().slice(0,10)?'<p class="alert">Renewal needs attention</p>':'')+FoxDocuments.link('agreement',a.id,'View / print agreement')+(manager()?form('Extend agreement','renew',inp('New end date','renew','date')+'<input type="hidden" name="id" value="'+esc(a.id)+'">')+(a.active?act('End agreement','end-agreement',a.id):''):'')),'No agreements.');
 }
 function leads(){
  return (manager()?form('Route new leads by service','lead-route',sel('Service','topic',data.topics.map(t=>[t,t]))+sel('Team member','assignee',data.people.map(p=>[p.id,p.name])))+data.routes.map(r=>'<p>'+esc(r.topic+' → '+person(r.assignee))+'</p>').join(''):'')+
@@ -111,4 +112,7 @@ document.addEventListener('click',async ev=>{
  if(op==='end-agreement'&&confirm('End future billing and tune-up generation for this agreement?'))await write(op,{id});
  }catch(e){statusBox.textContent=e.message;}finally{busy=false;}
 });
-window.addEventListener('pagehide',stopScan);refresh().catch(e=>{statusBox.textContent=e.message;});
+window.addEventListener('pagehide',stopScan);refresh().then(()=>{
+ const match=/^#sign\/([a-z0-9_-]{1,120})$/i.exec(location.hash);
+ if(match){section='Quotes';paint();const btn=[...root.querySelectorAll('[data-click="sign"]')].find(b=>b.dataset.id===match[1]);if(btn)btn.click();else statusBox.textContent='This quote is unavailable for signature.';}
+}).catch(e=>{statusBox.textContent=e.message;});

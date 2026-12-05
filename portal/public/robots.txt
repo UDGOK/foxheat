@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /document.html
 Disallow: /desk.html
 Disallow: /field-desk.html
 Disallow: /calendar-callback.html

@@ -1,0 +1,51 @@
+// Browser and print QA against the CI runner's disposable, loopback-only Fox service.
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {execFileSync}=require('node:child_process'),{randomUUID}=require('node:crypto');
+const {chromium}=require('playwright-core'),{PNG}=require('pngjs'),decode=require('jsqr');
+const {sqliteStore}=require('./local'),{hash}=require('../lib/service');
+async function main(){
+ const origin='http://127.0.0.1:4173',tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fox-print-'));
+ const store=sqliteStore('.tmp/local.sqlite'),pw=randomUUID(),id=randomUUID;
+ const customer=id(),alt=id(),site=id(),job=id(),invoice=id(),estimate=id(),quote=id(),agreement=id();
+ const email='document-'+customer+'@example.test',other='other-'+alt+'@example.test';
+ const hashed=await hash(pw);
+ await store.transaction(rows=>{
+   for(const [key,mail] of [[customer,email],[alt,other]])rows.push({kind:'account',id:key,role:'Client',name:'QA Client',email:mail,active:true,version:1,sessionVersion:1,passwordHash:hashed,emailVerifiedAt:new Date().toISOString()});
+   rows.push({id:site,kind:'site',client:customer,name:'QA house',address:'Example service address'},
+     {id:job,kind:'job',title:'QA cooling visit',site,client:customer,number:1042,status:'Requested',priority:'Routine',history:[]},
+     ...[[invoice,'Invoice'],[estimate,'Estimate']].map(([key,type])=>({id:key,kind:'bill',type,job,client:customer,number:1042,lines:[{description:'Service visit',qty:1,cents:33500}],subtotal:33500,taxCents:0,total:33500,payments:type==='Invoice'?[{cents:7500,at:'2027-06-15',reference:'QA credit'}]:[],due:'2027-06-30',link:type==='Invoice'?'https://square.link/u/qa-example':''})),
+     {id:quote,kind:'offer',site,job,client:customer,choices:['Good','Better','Best'].map((tier,i)=>({tier,cents:10000*(i+1),item:'Repair option'})),apr:0,months:12},
+     {id:agreement,kind:'agreement',site,job,client:customer,name:'QA agreement',active:true,nextVisit:'2027-04-01',nextBill:'2027-03-01',renew:'2027-12-31',amount:2400,billMonths:1,visitMonths:6,start:'09:00',duration:60});
+ });store.db.close();
+ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox'],headless:true});
+ const scan=buffer=>{const png=PNG.sync.read(buffer);return decode(new Uint8ClampedArray(png.data),png.width,png.height)?.data;};
+ try{
+   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await ctx.newPage();
+   async function signin(page,mail){await page.getByLabel('Email address').fill(mail);await page.getByLabel('Password',{exact:true}).fill(pw);await page.getByRole('button',{name:'Sign in',exact:true}).click();}
+   const hash='#doc/invoice/'+invoice;
+   await page.goto(origin+'/desk.html'+hash);
+   await signin(page,email);
+   await page.getByRole('link',{name:'Pay invoice'}).waitFor();
+   assert.equal(await page.getByRole('link',{name:'Pay invoice'}).getAttribute('href'),'https://square.link/u/qa-example');
+   assert.match(await page.locator('.total').innerText(),/260\.00/);
+   for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate']]){
+     await page.goto(origin+'/desk.html#doc/'+kind+'/'+key);
+     await page.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+     const want='https://www.okheatair.com/desk.html#doc/'+kind+'/'+key;
+     assert.equal(scan(await page.locator('.qr svg').screenshot()),want);
+     if(kind==='invoice'){
+       await page.pdf({path:path.join(tmp,'invoice.pdf'),preferCSSPageSize:true,printBackground:true});
+       execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','130','-png',path.join(tmp,'invoice.pdf'),path.join(tmp,'paper')]);
+       assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);
+     }
+   }
+   await page.goto(origin+'/desk.html');await page.locator('.client-standard .client-summary').waitFor();
+   assert.match(await page.locator('.client-summary').innerText(),/260\.00/);
+   const otherPage=await browser.newPage();await otherPage.goto(origin+'/desk.html'+hash);await signin(otherPage,other);
+   await otherPage.getByText('This document is unavailable for the signed-in account.').waitFor();
+   assert.equal(await otherPage.getByRole('link',{name:'Pay invoice'}).count(),0);
+   console.log('PASS · signed-out QR return, five document types, printed PDF QR decoding, hosted invoice payment link, client theme and cross-client isolation.');
+ }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}
+}
+main().catch(err=>{console.error(err.message);process.exitCode=1;});
