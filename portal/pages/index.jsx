@@ -32,6 +32,7 @@ export default function Home() {
         <a className="home-phone" href={phoneHref}>{phone} ↗</a>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
+      <span className="scroll-hint">Scroll to open the assembly ↓</span>
       <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
       <div className="bench-controls">
         <label>Separate parts<input className="assembly-slider" type="range" min="0" max="100" defaultValue="58" /></label>
@@ -55,6 +56,7 @@ export default function Home() {
         <img className="scene-photo" src={'/scenes/'+id+'.webp'} loading="lazy" decoding="async" alt="" />
         {id==='heating' && <div className="thermal-haze" aria-hidden="true" />}
         <div className="copy"><div className="eyebrow">FOX SERVICE COLLECTION · {String(i+1).padStart(2,'0')} / 06</div>
+          <div className="scroll-meter" aria-hidden="true"><i/></div>
           <h2>{title}</h2><p>{description}</p>
           <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>
           <button className="inspect" aria-pressed={inspecting===id} onClick={()=>setInspecting(inspecting===id?'':id)}>{inspecting===id?'Return to scene':'Inspect in 3D'}</button>

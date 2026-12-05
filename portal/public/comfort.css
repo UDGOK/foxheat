@@ -28,3 +28,19 @@ html{scroll-behavior:smooth}.tour{position:relative;isolation:isolate;background
 }
 .tour header.fox-nav{position:absolute;inset:0 0 auto;z-index:10;background:linear-gradient(#0d1b19ed,#0d1b1900);align-items:center}.home-phone{display:inline-block;margin:12px 16px 0 0;padding:12px 0;color:#d6f8e9;font-weight:bold;border-bottom:1px solid #a5c5bb}.read-service{display:inline-block;padding:10px 0;color:#cbf1e4;font-size:14px;text-underline-offset:4px}.home-directory,.tour .fox-footer{position:relative;z-index:4}.home-directory{font:16px Arial,sans-serif;background:#f5f3ed;color:#142522}.home-directory h2{font:normal clamp(48px,6vw,100px)/1 Georgia,serif;letter-spacing:-.065em;margin:18px 0}.home-directory .field-intro{padding-bottom:30px}.home-directory p{max-width:50ch;text-shadow:none}.tour .opening .room{background:radial-gradient(ellipse at 77% 42%,#587774 0%,#253f40 26%,#102527 51%,#061315 88%)}.tour:not(.flight-ready) .opening .room{background:linear-gradient(90deg,#102020f5 8%,#10202066 72%),url('/scenes/cooling.webp') right center/cover}.tour .opening h1{letter-spacing:-.085em}
 @media(max-width:700px){.tour header.fox-nav{align-items:flex-start;gap:5px}.tour header.fox-nav nav a{padding-block:5px}.opening .home-phone{font-size:13px;margin-right:10px;padding:6px 0}.opening section{padding-top:110px}}
+.scroll-hint{display:none}.scroll-meter{display:none}
+@media(prefers-reduced-motion:no-preference){
+.flight-ready .scroll-hint{display:block;position:absolute;z-index:4;left:6vw;bottom:17vh;color:#cbeade;font:13px Arial,sans-serif;letter-spacing:.02em}
+.flight-ready .chapter{display:block;min-height:176svh;padding:0 6vw;--reveal:0;--chapter-progress:0}
+.flight-ready .chapter .copy{position:sticky;top:clamp(78px,25vh,240px);padding:20px 0;max-width:38vw}
+.flight-ready .scene-photo{opacity:calc(.22 + .38 * var(--reveal));filter:saturate(.84)}
+.flight-ready .chapter::after{background:linear-gradient(90deg,#0b181a 3%,#102222de 29%,transparent 77%),linear-gradient(0deg,#0d1a1c 0%,transparent 36%)}
+.flight-ready .chapter[id=heating]{background:#39221b}.flight-ready .chapter[id=maintenance]{background:#38372e}.flight-ready .chapter[id=plumbing]{background:#173535}.flight-ready .chapter[id=electrical]{background:#2b2937}
+.scroll-meter{display:block;width:90px;height:2px;margin-top:15px;background:#97aeab50}.scroll-meter i{display:block;height:100%;background:#a9f0d8;transform-origin:left;transform:scaleX(var(--chapter-progress,0))}
+}
+@media(max-width:650px) and (prefers-reduced-motion:no-preference){
+.flight-ready .opening .scroll-hint{bottom:217px;left:6%;font-size:12px}
+.flight-ready .chapter{min-height:172svh}
+.flight-ready .chapter .copy{top:clamp(120px,45svh,470px);max-width:100%;padding:10px 0}
+.flight-ready .chapter::after{background:linear-gradient(0deg,#101b1b 8%,#101b1bd4 40%,transparent 80%)}
+}

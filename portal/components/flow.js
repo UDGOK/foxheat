@@ -2,6 +2,7 @@ import * as T from 'three';
 import { buildHandler, studioReflection } from './air-handler';
 import { photographicStage } from './cinematography';
 import { airCurrent } from './air-current';
+import { scrollScenes } from './scroll-scenes';
 import { buildTravel } from './travel';
 import { equipment } from './equipment';
 
@@ -25,8 +26,9 @@ export function createFlow(canvas, isHeating, inspection) {
   scene.add(sky,key,rim);
   const {models,fan}=equipment();
   const travel=buildTravel(scene,models);
-  let started=null, startStation=0;
+
   const anchors=[document.querySelector('.opening'),...document.querySelectorAll('.chapter')];
+  const storyboard=scrollScenes(anchors,models);
   const plates=photographicStage(anchors.slice(1));
   const aim=new T.Vector2(),drift=new T.Vector2();
   const pointer=e=>aim.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
@@ -55,23 +57,17 @@ export function createFlow(canvas, isHeating, inspection) {
   function progress(){
     const scroll=window.scrollY;
     for(let i=1;i<offsets.length;i++)if(scroll<offsets[i])return i-1+(scroll-offsets[i-1])/(offsets[i]-offsets[i-1]);
-    return offsets.length-1;
+    const last=offsets.length-1;
+    return last+T.MathUtils.clamp((scroll-offsets[last])/anchors[last].offsetHeight,0,.999);
   }
   function render(ms){
     canvas.closest('.tour').classList.add('flight-ready');
-    const p=Math.max(0,progress()),time=reduced.matches?0:ms*.001;
-    if(started===null){started=ms;startStation=Math.round(p);}
-    const intro=reduced.matches||Math.abs(startStation-p)>.35?0:1-T.MathUtils.smoothstep((ms-started)/3500,0,1);
-    const approach=reduced.matches?0:Math.sin(p*Math.PI);
-    camera.position.z=7-10*(reduced.matches?Math.round(p):p)+intro*(startStation===1?4:1.75);
-    camera.position.x=approach*.66+intro*.65;
-    camera.position.y=approach*.22+intro*.36;
-    camera.rotation.set(-approach*.055,-approach*.16,approach*.036);
-    travel(p,time,width,canvas.clientHeight,reduced.matches,intro);
-    handler.update(p,time,camera.aspect,width<=650,reduced.matches,Number(assembly.value)/100,Number(turntable.value)*Math.PI/180);
+    const raw=Math.max(0,progress()),time=reduced.matches?0:ms*.001;
+    const {travel:p,reveal,station}=storyboard(raw,reduced.matches,camera,rim);
+    travel(p,time,width,canvas.clientHeight,reduced.matches,0,raw);
+    handler.update(p,time,camera.aspect,width<=650,reduced.matches,Number(assembly.value)/100+(station===0?reveal*.88:0),Number(turntable.value)*Math.PI/180+(station===0?reveal*.85:0));
     canvas.dataset.chapter=String(Math.round(p));
     canvas.dataset.cameraZ=camera.position.z.toFixed(2);
-    const station=Math.round(p);
     const hot=station===2||(station===0&&isHeating());
     drift.lerp(aim,.045);
     air.clock.value=time;air.eye.value=camera.position.z;
@@ -82,9 +78,9 @@ export function createFlow(canvas, isHeating, inspection) {
     models.forEach((m,i)=>{
       m.visible=Math.abs(p-i-1)<1.18;
       const orbit=inspection()===anchors[i+1].id?.62:.23;
-      m.rotation.set(.09+.07*drift.y,-.36+orbit*Math.sin(time*.48)+.23*drift.x+(p-i-1)*.8,0);
+      m.rotation.set(.09+.07*drift.y,-.36+orbit*Math.sin(time*.48)+.23*drift.x+(p-i-1)*.8+(station===i+1?reveal*.57:0),0);
     });
-    fan.rotation.z=time*5.8;
+    fan.rotation.z=time*5.8+raw*11;
     for(let i=0;i<positions.count;i++){
       const z=camera.position.z-((i*.713+time*1.9)%22);
       const [x,y]=stream(z,i%19-9,time);
