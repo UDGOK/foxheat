@@ -61,6 +61,33 @@ async function main(){
   await doAs(manager,'generate',{});await doAs(manager,'generate',{});
   const current=(await request('workspace',null,A.cookie)).data;
   assert.equal(current.jobs.filter(j=>j.occurrence?.startsWith(plan.id+'/')).length,1);
+  const work=(operation,data,cookie=manager,expected=200)=>request('field',{operation,data:{requestId:crypto.randomUUID(),...data}},cookie,expected);
+  await work('view',{},'',401);
+  await work('equipment',{site:site.id,name:'QA rooftop',model:'QA-1',serial:tag,warranty:'Unknown'},T.cookie);
+  const unit=(await work('view',{},A.cookie)).data.assets.find(x=>x.serial===tag);
+  assert.ok(unit);assert.ok(!(await work('view',{},B.cookie)).data.assets.some(x=>x.id===unit.id));
+  const jpeg='/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  await work('repair',{asset:unit.id,job:job.id,note:'QA repair photo',image:jpeg},T.cookie);
+  const rec=(await work('view',{},A.cookie)).data.repairs.find(x=>x.asset===unit.id);
+  assert.equal((await work('photo',{id:rec.id},A.cookie)).data.image,jpeg);
+  await work('photo',{id:rec.id},B.cookie,404);
+  for(const location of ['Van QA','Warehouse QA'])await work('part',{name:'QA filter',sku:tag,location,minimum:2});
+  await work('move',{sku:tag,to:'Warehouse QA',qty:5},T.cookie);
+  const move={sku:tag,from:'Warehouse QA',to:'Van QA',qty:2,requestId:crypto.randomUUID()};
+  await work('move',move,T.cookie);await work('move',move,T.cookie);
+  const part=(await work('view',{},T.cookie)).data.parts.find(x=>x.sku===tag);
+  assert.equal(part.locations.find(x=>x.name==='Van QA').onHand,2);
+  const quoteItems=[];
+  for(const [n,cents] of [[1,10000],[2,20000],[3,30000]]){
+    const name='QA '+tag+' '+n;await work('price',{name,cents});
+    quoteItems.push((await work('view',{},T.cookie)).data.prices.find(x=>x.name===name).id);
+  }
+  await work('quote',{job:job.id,items:quoteItems,apr:0,months:12},T.cookie);
+  const offer=(await work('view',{},A.cookie)).data.quotes.find(x=>x.job===job.id);
+  const sign={id:offer.id,choice:1,consent:true,signature:[[10,10,0],[22,24,1],[44,37,1]],signer:'QA homeowner'};
+  await work('sign',sign,B.cookie,403);await work('sign',sign,A.cookie);
+  assert.ok((await request('workspace',null,A.cookie)).data.bills.some(b=>b.quote===offer.id&&b.total===20000&&b.decision==='Approved'));
+  console.log('PASS · field API, account scoping, repair photos, stock retry and signed mobile quote');
   const me=(await request('workspace',null,A.cookie)).data.me;
   await doAs(manager,'account',{...me,active:false});
   await request('workspace',null,A.cookie,401);await request('logout',{},T.cookie);await request('workspace',null,T.cookie,401);
