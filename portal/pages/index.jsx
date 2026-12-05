@@ -1,14 +1,13 @@
 import Head from 'next/head';
 import { useState } from 'react';
+import { services } from '../components/services';
 import Airflow from '../components/Airflow';
 
 export default function Home() {
   const [heating, setHeating] = useState(false);
-  const [entered, setEntered] = useState(false);
   const mode = heating ? 'Heating' : 'Cooling';
 
-  return <div className={[heating && 'warm', entered && 'entered'].filter(Boolean).join(' ')}
-    onTouchMove={() => setEntered(true)} onWheel={() => setEntered(true)}>
+  return <div className={heating ? "warm tour" : "tour"}>
     <Head>
       <title>Fox Heat &amp; Air | Follow the Air</title>
       <meta name="theme-color" content="#141b19" />
@@ -19,15 +18,15 @@ export default function Home() {
       <a className="brand" href="/"><img src="/fox-mark.webp" alt="" /><b>FOX</b> HEAT &amp; AIR</a>
       <nav><a href="/desk.html?service=maintenance">Building maintenance</a><a href="/desk.html">Client login ↗</a></nav>
     </header>
-    <main>
+    <main className="opening" id="start">
       <div className="room" />
-      <Airflow heating={heating} />
       <section>
         <div className="eyebrow">FOX HEAT &amp; AIR</div>
         <h1>Follow<br />the <i>air.</i></h1>
         <p>Heating, cooling &amp; building maintenance.</p>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
+      <a className="explore" href="#cooling">Explore services ↓</a>
       <aside aria-label="Comfort dial">
         <div className="dial">
           <strong>{heating ? '74°' : '72°'}</strong><small>{mode.toUpperCase()}</small>
@@ -40,5 +39,15 @@ export default function Home() {
         </div>
       </aside>
     </main>
+    <div className="stage"><Airflow heating={heating} /></div>
+    <div className="chapters">
+      {services.map(([id,title,description],i) => <article className="chapter" key={id} id={id}>
+        <div className="copy"><div className="eyebrow">FOX SERVICE COLLECTION · {String(i+1).padStart(2,'0')} / 06</div>
+          <h2>{title}</h2><p>{description}</p>
+          <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>
+          <a className="next" href={i+1<services.length?'#'+services[i+1][0]:'#start'}>{i+1<services.length?'Next · '+services[i+1][1]+' ↓':'Back to the entrance ↑'}</a>
+        </div>
+      </article>)}
+    </div>
   </div>;
 }

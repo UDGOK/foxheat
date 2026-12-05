@@ -13,6 +13,13 @@ async function main(){
         await page.getByRole('button',{name:mode,exact:true}).click();
         assert.equal(await page.getByRole('link',{name:/Schedule service/}).getAttribute('href'),'/desk.html?service='+mode.toLowerCase());
       }
+      await page.getByRole('link',{name:/Explore services/}).click();
+      for (const id of ['cooling','heating','maintenance','plumbing','electrical','inspection']) {
+        const chapter=page.locator('#'+id);
+        await chapter.scrollIntoViewIfNeeded();
+        assert.equal(await chapter.getByRole('link',{name:/Request service/}).getAttribute('href'),'/desk.html?service='+id);
+      }
+      await page.getByRole('link',{name:/Back to the entrance/}).click();
       await page.getByRole('link',{name:/Client login/}).click();
       await page.getByRole('heading',{name:'Welcome back'}).waitFor();
       await page.locator('.herofox').evaluate(im=>im.decode());
