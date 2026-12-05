@@ -25,8 +25,9 @@ module.exports=async(req,res)=>{
   try {
     if(['field','contact'].includes(action)){
       const session=require('./strapi-session');
-      if(!await session.supportsFieldTools()){
-        const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+      const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+      const sharedAction=action==='field'&&process.env.FOX_RECORD_DATABASE_URL&&['link-property-email','customer-properties','customer-pricing'].includes(body.operation);
+      if(sharedAction||!await session.supportsFieldTools()){
         let result;
         if(action==='field'){
           const actor=await session.principal(req);
