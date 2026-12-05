@@ -101,6 +101,8 @@ function managerDesk(){
  return header('Manager desk','Dispatch, crew workload, and billing follow-up.')+
  panel('Quick actions','<div class="actions">'+shortcuts.map(([label,act])=>button(label,act)).join('')+'</div>')+
  '<div class="cols"><div>'+
+ section('Website inquiries',(data.inquiries||[]).filter(r=>!r.reviewed).reverse().map(r=>record('inquiry',r.id,r.name+' · '+r.topic,r.reference+' · '+r.replyEmail,'New','People')),'No new website inquiries.')+
+ section('Reviewed inquiries',(data.inquiries||[]).filter(r=>r.reviewed).reverse().map(r=>record('inquiry',r.id,r.name+' · '+r.topic,r.reference,'Reviewed','People')),'No reviewed website inquiries.')+
  section('Needs dispatch',open.filter(j=>!j.tech||!j.day).map(j=>jobRow(j)),'Every open order has a scheduled technician.')+
  section('Urgent work',open.filter(j=>j.priority==='Urgent').map(j=>jobRow(j)),'No urgent open orders.')+
  section('Waiting on parts',open.filter(j=>j.status==='Waiting on parts').map(j=>jobRow(j)),'No orders waiting on parts.')+
@@ -212,6 +214,11 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  case 'trip-confirm':return shareTrip(j);
  case 'trip-stop':haltTrip();data=await api('command',{action:'trip-eta',data:{id,version:j.version,stop:true}});return jobDetail(data.jobs.find(x=>x.id===id));
  case 'logout':haltTrip();await api('logout',{});modal.close();data=null;page='Overview';login();return;
+ case 'inquiry':{
+   const r=data.inquiries.find(item=>item.id===id);if(!r)return;
+   return dialog(r.topic+' · '+r.reference,`<p><strong>${e(r.name)}</strong><br><a href="mailto:${e(encodeURIComponent(r.replyEmail).replace("%40","@"))}">${e(r.replyEmail)}</a>${r.phone?'<br>'+e(r.phone):''}</p><p class="facts">${e(r.message).replace(/\n/g,'<br>')}</p>${r.reviewed?'Reviewed':button('Mark reviewed','review-inquiry',id)}`);
+ }
+ case 'review-inquiry':return submitCommand('review-inquiry',{id,version:data.inquiries.find(r=>r.id===id).version});
  case 'new-job':return newJob();case 'job-detail':return jobDetail(j);case 'dispatch':case 'progress':case 'edit-job':return jobForm(a,j);
  case 'site-form':return propertyForm(s);case 'site-detail':return propertyDetail(s);
  case 'plan-form':return planForm(p);

@@ -1,4 +1,4 @@
-const routes={login:'POST',activate:'POST',verify:'POST',resend:'POST',logout:'POST',workspace:'GET',command:'POST'};
+const routes={contact:'POST',login:'POST',activate:'POST',verify:'POST',resend:'POST',logout:'POST',workspace:'GET',command:'POST'};
 module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   const action=req.query.action;

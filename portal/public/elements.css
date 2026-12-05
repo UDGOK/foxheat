@@ -70,3 +70,4 @@ body{margin:0;background:var(--night);color:var(--paper);font:16px/1.5 "Helvetic
   .flight-toggle{top:calc(max(740px,100svh) - 55px)}
   .flight-toggle[data-playing=true]{top:16px}
 }
+@media(max-width:700px){.element-site .flight-toggle{font:600 11px/1.4 Arial,sans-serif}}
