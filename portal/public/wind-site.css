@@ -1,0 +1,25 @@
+.wind-site{--mint:#a7f2d9;background:#081719;color:#eff7f0;overflow-x:clip}
+.wind-site .fox-nav{padding:20px 6vw;background:#081719;border-bottom:1px solid #ffffff23}
+.wind-site .fox-name{font-weight:500}.wind-site .fox-footer{border-top:1px solid #bdcebe36;background:#081719}
+.wind-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);align-items:center;min-height:min(77svh,790px);padding:4vh 3vw 5vh 6vw;isolation:isolate;background:radial-gradient(ellipse at 78% 45%,#1b3739 0%,#0d2326 31%,#09191b 64%,#081719 89%)}
+.wind-hero.tone-heating,.wind-hero.tone-contact{background:radial-gradient(ellipse at 79% 43%,#412e23,#211f1b 40%,#101c1b 76%)}
+.wind-hero.tone-electrical,.wind-hero.tone-stories{background:radial-gradient(ellipse at 77% 43%,#343047,#19232c 39%,#0a1a1b 78%)}
+.wind-copy{position:relative;z-index:1;padding:24px 0;max-width:640px}
+.wind-place{color:var(--mint);font:600 11px/1.5 Arial,sans-serif;text-transform:uppercase;letter-spacing:.18em}
+.wind-site .wind-copy h1{font:400 clamp(58px,6.7vw,112px)/.93 Georgia,serif;letter-spacing:-.065em;text-wrap:balance;margin:24px 0}
+.wind-copy>p{color:#c4d2cd;max-width:43ch;font:17px/1.6 Arial,sans-serif}
+.wind-actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:25px}
+.wind-actions>a:not(.field-call):not(.wind-primary){font-size:15px;text-underline-offset:5px}
+.wind-primary,.wind-site .field-call{display:inline-block;text-decoration:none;font:600 15px/1.2 Arial,sans-serif;background:#c9f8e4;color:#122521!important;padding:15px 22px;border-radius:28px}
+.atmosphere{height:clamp(400px,64svh,740px);position:relative;min-width:0}
+.atmosphere canvas,.wind-fallback{width:100%;height:100%;position:absolute;inset:0}
+.wind-fallback{background:radial-gradient(ellipse at 55% 37%,#7adcc722 0%,transparent 53%),url('/comfort-room.webp') center/cover;border-radius:3px;opacity:.52}
+.running .wind-fallback{display:none}.wind-controls{position:absolute;right:4%;bottom:0;display:flex;gap:8px}.wind-controls button,.wind-switch button,.inspect-toggle{border:1px solid #9dbbb05c;background:#0b1d1dd9;color:#e2f8ee;border-radius:28px;padding:10px 16px;font:14px Arial,sans-serif;cursor:pointer}
+.wind-switch{display:flex;align-items:center;gap:12px}.wind-switch button{font-size:18px;padding:7px 12px}.wind-switch span{font:12px Arial,sans-serif;letter-spacing:.12em}
+.wind-index,.wind-site .details,.wind-site .voices{padding:6vw;background:#ecf0e8;color:#182922}
+.wind-site .details,.wind-site .voices{border:0}.wind-index h2,.wind-site .details h2{margin-top:0}
+.service-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4vw}
+.service-links a{display:flex;align-items:center;justify-content:space-between;padding:21px 0;border-top:1px solid #91a297;color:#193127;text-decoration:none;font:clamp(22px,2.1vw,36px)/1.15 Georgia,serif}
+.service-links a:hover{color:#226958}.service-links b{font:22px Arial}.wind-site .inspect-toggle{margin-top:8px}
+#equipment-study .service-stage{height:min(70svh,700px)}.wind-site :focus-visible{outline:3px solid #ed9e60;outline-offset:4px}
+@media(max-width:700px){.wind-site .fox-nav{padding:12px 6vw;gap:9px}.wind-hero{grid-template-columns:1fr;padding:18px 6vw 20px;min-height:0}.wind-copy{padding:14px 0 0}.wind-site .wind-copy h1{font-size:clamp(47px,11.8vw,70px);margin:14px 0}.wind-copy>p{font-size:15px;line-height:1.5;margin:12px 0}.wind-actions{gap:12px;margin-top:16px}.atmosphere{height:clamp(255px,40svh,390px)}.wind-controls{bottom:0;right:0}.wind-controls button{font-size:12px;padding:8px 12px}.wind-index,.wind-site .details,.wind-site .voices{padding:35px 6vw}.service-links{grid-template-columns:1fr}.service-links a{padding:16px 0}.wind-site .fox-footer{padding:28px 6vw}}
