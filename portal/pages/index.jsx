@@ -27,17 +27,13 @@ export default function Home() {
       <div className="room" />
       <section>
         <div className="eyebrow">GLENPOOL, OKLAHOMA · 30 YEARS OF EXPERIENCE</div>
-        <h1>Comfort,<br /> <i>built in.</i></h1>
+        <h1>Follow<br /> the <i>air.</i></h1>
         <p>Heating, cooling and cleaner air for the homes and buildings of Glenpool.</p>
         <a className="home-phone" href={phoneHref}>{phone} ↗</a>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
-      <span className="scroll-hint">Scroll to open the assembly ↓</span>
+      <span className="scroll-hint">Scroll into the airflow ↓</span>
       <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
-      <div className="bench-controls">
-        <label>Separate parts<input className="assembly-slider" type="range" min="0" max="100" defaultValue="58" /></label>
-        <label>Rotate assembly<input className="turntable" type="range" min="-120" max="120" defaultValue="0" /></label>
-      </div>
       <aside aria-label="Comfort dial">
         <div className="dial">
           <strong>{heating ? '74°' : '72°'}</strong><small>{mode.toUpperCase()}</small>

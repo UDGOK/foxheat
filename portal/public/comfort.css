@@ -44,3 +44,6 @@ html{scroll-behavior:smooth}.tour{position:relative;isolation:isolate;background
 .flight-ready .chapter .copy{top:clamp(120px,45svh,470px);max-width:100%;padding:10px 0}
 .flight-ready .chapter::after{background:linear-gradient(0deg,#101b1b 8%,#101b1bd4 40%,transparent 80%)}
 }
+.tour .opening .room,.tour:not(.flight-ready) .opening .room{background:linear-gradient(90deg,#0a1918f2 0%,#10201cc9 29%,#0c24264d 70%),linear-gradient(0deg,#071a19bd,transparent 60%),url('/comfort-room.webp') center/cover}
+.tour.warm .opening .room{filter:sepia(.25) saturate(1.13)}
+@media(max-width:650px){.tour .opening .room,.tour:not(.flight-ready) .opening .room{background-position:62% center}.flight-ready .opening .scroll-hint{bottom:145px}}
