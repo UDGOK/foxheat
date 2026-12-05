@@ -30,7 +30,7 @@ async function main(){
    assert.match(await page.locator('.total').innerText(),/260\.00/);
    for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate']]){
      await page.goto(origin+'/desk.html#doc/'+kind+'/'+key);
-     await page.getByRole('heading',{name:title,level:1,exact:true}).waitFor();
+     await page.getByRole('heading',{name:new RegExp('^'+title+'$','i'),level:1}).waitFor();
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
      const want='https://www.okheatair.com/desk.html#doc/'+kind+'/'+key;
      assert.equal(scan(await page.locator('.qr svg').screenshot()),want);

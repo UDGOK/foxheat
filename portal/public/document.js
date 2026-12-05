@@ -2,6 +2,9 @@
 (async function(){
   const root=document.querySelector('#document'),toolbar=document.querySelector('#actions');
   const ref=FoxDocuments.parse(location.hash);
+  window.addEventListener('hashchange',()=>location.reload());
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+  window.addEventListener('pagehide',()=>{root.textContent='Opening your document…';toolbar.replaceChildren();});
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
   const date=d=>d?new Date(d.slice(0,10)+'T12:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}):'';

@@ -303,5 +303,6 @@ function openWorkspace(){if(ownerEntry&&manager())page='Work orders';
  if(params.has('bill')){const bill=data.bills.find(b=>b.id===params.get('bill'));render();if(bill)billDetail(bill);else toast('Document unavailable.');return;}
  if(params.has('workOrder')){const job=data.jobs.find(j=>j.id===params.get('workOrder'));render();if(job)jobDetail(job);else toast('Work order unavailable.');return;}
  render();const intent=new URLSearchParams(location.search).get('service');if(['heating','cooling','maintenance','plumbing','electrical','inspection','duct-cleaning'].includes(intent)){history.replaceState(null,'',location.pathname);newJob(intent);}}
+window.addEventListener('hashchange',()=>{if(data&&FoxDocuments.parse(location.hash))openWorkspace();});
 api('workspace').then(d=>{data=d;openWorkspace();}).catch(err=>login(err.status===401?'':err.message));
 })();
