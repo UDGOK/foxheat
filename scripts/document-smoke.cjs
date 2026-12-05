@@ -42,6 +42,9 @@ async function main(){
      await download.saveAs(target);assert.match(download.suggestedFilename(),/^Fox-.+\.pdf$/);
      const pdfText=execFileSync('pdftotext',[target,'-'],{encoding:'utf8'});
      assert.ok(pdfText.includes(title)&&pdfText.includes('QA Client'),kind+' download has the document text');
+     const license='Oklahoma mechanical contractor license #048099';
+     assert.equal(pdfText.includes(license),kind==='invoice');
+     assert.deepEqual(await page.locator('header [data-invoice-license]').allTextContents(),kind==='invoice'?[license]:[]);
      assert.equal(pdfText.includes('Oklahoma service terms and conditions'),kind==='invoice');
      assert.equal(await page.locator('.invoice-terms').count(),kind==='invoice'?1:0);
      if(kind==='invoice'){
@@ -67,7 +70,7 @@ async function main(){
        assert.equal(scan(fs.readFileSync(path.join(tmp,'export.png'))),want);
        await page.pdf({path:path.join(tmp,'invoice.pdf'),preferCSSPageSize:true,printBackground:true});
        const printText=execFileSync('pdftotext',[path.join(tmp,'invoice.pdf'),'-'],{encoding:'utf8'}).replace(/\s+/g,' ').toLowerCase();
-       for(const phrase of ['oklahoma service terms and conditions','authorized work','payment schedule','parts and workmanship','oklahoma customer rights'])assert.ok(printText.includes(phrase),'Missing '+phrase+' in print: '+printText);
+       for(const phrase of [license.toLowerCase(),'oklahoma service terms and conditions','authorized work','payment schedule','parts and workmanship','oklahoma customer rights'])assert.ok(printText.includes(phrase),'Missing '+phrase+' in print: '+printText);
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','130','-png',path.join(tmp,'invoice.pdf'),path.join(tmp,'paper')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);
      }

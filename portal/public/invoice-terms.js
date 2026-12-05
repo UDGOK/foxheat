@@ -19,7 +19,10 @@
     if(!applies(b))return '';
     return '<section class="invoice-terms"><h2>'+heading+'</h2>'+clauses.map(([title,body])=>'<p><strong>'+title+'.</strong> '+body+'</p>').join('')+'</section>';
   }
-  const api={edition,html,applies};
+  function licenseLabel(invoice){
+    return applies(invoice)?'Oklahoma mechanical contractor license #048099':'';
+  }
+  const api={edition,html,applies,licenseLabel};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else window.FoxInvoiceTerms=api;
 })();

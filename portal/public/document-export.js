@@ -66,6 +66,7 @@ window.FoxExport=(()=>{
       return lines;
     }
     const rule=(top,c=line)=>page.drawLine({start:{x:M,y:H-top},end:{x:W-M,y:H-top},thickness:.65,color:c});
+    const license=root.querySelector('[data-invoice-license]')?.textContent;
     async function next(){
       page=doc.addPage([W,H]);y=74;
       page.drawRectangle({x:M,y:H-27,width:83,height:4,color:accent});
@@ -75,6 +76,7 @@ window.FoxExport=(()=>{
         page.drawImage(logo,{x:W-285,y:310,width:225,height:225,opacity:.048});
       }
       await put('FOX HEAT & AIR',M+(logo?35:0),37,14,bold);
+      if(license)await put(license,M+(logo?35:0),55,9,regular,muted);
       await put(tag,W-M-width(tag,bold,10),40,10,bold,muted);
     }
     async function room(n){if(y+n>edge)await next();}
