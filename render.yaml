@@ -32,7 +32,7 @@ services:
       - key: FOX_NEON_AUTH_URL
         sync: false
       - key: FOX_PORTAL_ORIGIN
-        sync: false
+        value: https://www.okheatair.com
       - key: FOX_CMS_INITIAL_PASSWORD
         generateValue: true
       - key: APP_KEYS
