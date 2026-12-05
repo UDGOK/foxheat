@@ -6,6 +6,22 @@ async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+    const iphone=await browser.newPage({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',isMobile:true,viewport:{width:390,height:844}});
+    const origin='http://127.0.0.1:4173';
+    await iphone.goto(origin+'/desk.html?entry=owner');
+    await iphone.getByText('Add Fox Portal to Home Screen',{exact:true}).click();
+    await iphone.getByText(/In Safari, tap Share/).waitFor();
+    const manifest=await (await iphone.request.get(origin+await iphone.locator('link[rel="manifest"]').getAttribute('href'))).json();
+    assert.equal(manifest.display,'standalone');
+    assert.equal(manifest.start_url,'/desk.html');
+    assert.equal(await iphone.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content'),'Fox Portal');
+    const icon=await iphone.request.get(origin+await iphone.locator('link[rel="apple-touch-icon"]').getAttribute('href'));
+    assert.equal(icon.headers()['content-type'],'image/png');
+    await iphone.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+    await iphone.goto(origin+manifest.start_url);
+    await iphone.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+    assert.equal(await iphone.getByText('Add Fox Portal to Home Screen',{exact:true}).count(),0);
+    await iphone.close();
     const errors=[];page.on('pageerror',err=>errors.push(err.message));
     await page.goto('http://127.0.0.1:4173');
     await page.getByLabel('Email address').fill(process.env.FOX_MANAGER_EMAIL);

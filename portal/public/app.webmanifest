@@ -1,1 +1,18 @@
-{"name": "Fox Heat & Air \u00b7 Service Desk", "short_name": "Fox Service", "start_url": "/desk.html", "scope": "/", "display": "standalone", "background_color": "#edf2f3", "theme_color": "#102a37", "icons": [{"src": "/icon.png", "sizes": "180x180", "type": "image/png"}]}
+{
+  "id": "/desk.html",
+  "name": "Fox Heat & Air Portal",
+  "short_name": "Fox Portal",
+  "start_url": "/desk.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf2f3",
+  "theme_color": "#102a37",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
