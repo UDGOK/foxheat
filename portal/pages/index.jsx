@@ -1,6 +1,9 @@
 import Head from 'next/head';
 import { useState } from 'react';
 import { services } from '../components/services';
+import {SiteNav,SiteFooter} from '../components/SiteNav';
+import {Directory} from '../components/PublicPage';
+import {phoneHref,phone} from '../components/catalog';
 import useFlight from '../components/useFlight';
 import Airflow from '../components/Airflow';
 
@@ -12,22 +15,21 @@ export default function Home() {
 
   return <div className={heating ? "warm tour" : "tour"}>
     <Head>
-      <title>Fox Heat &amp; Air | Inside the Air</title>
+      <title>Fox Heat &amp; Air | Glenpool Heating, Cooling &amp; Maintenance</title>
       <meta name="theme-color" content="#141b19" />
       <link rel="icon" href="/icon.png" />
-      <link rel="stylesheet" href="/comfort.css" />
+      <meta name="description" content="Glenpool heating installation, AC repair, duct cleaning and building maintenance. Call Fox Heat & Air at (918) 807-3829."/>
+      <link rel="stylesheet" href="/comfort.css" /><link rel="stylesheet" href="/field.css" />
     </Head>
     {playing && <button className="flight-control" onClick={()=>setPlaying(false)}>Pause flight Ⅱ</button>}
-    <header>
-      <a className="brand" href="/"><img src="/fox-mark.webp" alt="" /><b>FOX</b> HEAT &amp; AIR</a>
-      <nav><a href="/desk.html?service=maintenance">Building maintenance</a><a href="/desk.html">Client login ↗</a></nav>
-    </header>
+    <SiteNav/>
     <main className="opening" id="start">
       <div className="room" />
       <section>
-        <div className="eyebrow">HEATING · COOLING · BUILDING MAINTENANCE</div>
-        <h1>Inside<br /> the <i>air.</i></h1>
-        <p>Explore the fan, grille and copper coil that move and condition your air.</p>
+        <div className="eyebrow">GLENPOOL, OKLAHOMA · 30 YEARS OF EXPERIENCE</div>
+        <h1>Comfort,<br /> <i>built in.</i></h1>
+        <p>Heating, cooling and cleaner air for the homes and buildings of Glenpool.</p>
+        <a className="home-phone" href={phoneHref}>{phone} ↗</a>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
       <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
@@ -57,9 +59,12 @@ export default function Home() {
           <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>
           <button className="inspect" aria-pressed={inspecting===id} onClick={()=>setInspecting(inspecting===id?'':id)}>{inspecting===id?'Return to scene':'Inspect in 3D'}</button>
           {!playing && <button className="play-from" onClick={()=>setPlaying(true)}>Play guided flight ▸</button>}
+          <a className="read-service" href={'/services/'+id}>Service details ↗</a>
           <a className="next" href={i+1<services.length?'#'+services[i+1][0]:'#start'}>{i+1<services.length?'Next · '+services[i+1][1]+' ↓':'Back to the entrance ↑'}</a>
         </div>
       </article>)}
     </div>
+    <div className="home-directory"><div className="field-intro"><div className="overline">Residential &amp; commercial</div><h2>Service by system.</h2><p>From heating installation to duct cleaning, find the right team for your next visit.</p></div><Directory/></div>
+    <SiteFooter/>
   </div>;
 }

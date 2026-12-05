@@ -8,7 +8,7 @@ async function main(){
       const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const r=await page.goto(origin);assert.equal(r.status(),200);
-      await page.getByRole('heading',{name:/Inside.*air/i}).waitFor();
+      await page.getByRole('heading',{name:/Comfort.*built in/i}).waitFor();
       for (const mode of ['Heating','Cooling']) {
         await page.getByRole('button',{name:mode,exact:true}).click();
         assert.equal(await page.getByRole('link',{name:/Schedule service/}).getAttribute('href'),'/desk.html?service='+mode.toLowerCase());

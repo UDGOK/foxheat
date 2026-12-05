@@ -52,15 +52,17 @@ export function buildHandler(scene){
   const rotor=new T.Group();fan.add(rotor);const blade=new T.ExtrudeGeometry(shape,{depth:.04,bevelEnabled:true,bevelThickness:.014,bevelSize:.02,bevelSegments:2});
   for(let i=0;i<8;i++){const m=new T.Mesh(blade,steel);m.rotation.z=i*Math.PI/4;rotor.add(m);}
   const hub=new T.Mesh(new T.SphereGeometry(.23,30,16),copper);hub.scale.z=.6;rotor.add(hub);
-  let expansion=.58,yaw=0;
+  let expansion=.58,yaw=0,firstTime=null;
   return {texture,update(p,t,aspect,narrow,still,spread,turn){
     root.visible=p<.65;if(!root.visible)return;
+    if(firstTime===null)firstTime=t;
+    const reveal=still?1:T.MathUtils.smoothstep(t-firstTime,0,2.4);
     expansion=still?spread:T.MathUtils.lerp(expansion,spread,.11);
     yaw=still?turn:T.MathUtils.lerp(yaw,turn,.12);
     root.rotation.set(.14,-.72+yaw,.025);
     root.position.set(narrow?0:aspect*1.13,narrow?-.24:.16,-.55);
     root.scale.setScalar(narrow?Math.min(.78,aspect*1.43):1.12);
-    grille.position.z=.43+expansion*1.31;coil.position.z=-.42-expansion*1.32;
+    grille.position.z=.43+expansion*reveal*1.31;coil.position.z=-.42-expansion*reveal*1.32;
     rotor.rotation.z=t*1.9;
   }};
 }

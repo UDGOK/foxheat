@@ -1,0 +1,2 @@
+import {PublicPage,Directory} from '../components/PublicPage';
+export default function Services(){return <PublicPage title="Our services" description="Residential HVAC, commercial HVAC and property maintenance in Glenpool, Oklahoma."><section className="field-intro"><div className="overline">Glenpool, Oklahoma</div><h1>Our services</h1><p className="lead">Choose the system you need help with. Call Fox directly or open a request for a property in your client account.</p></section><Directory/></PublicPage>;}
