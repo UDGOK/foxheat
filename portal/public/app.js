@@ -7,7 +7,7 @@ const money=c=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const code=j=>'WO-'+j.number;
 const person=id=>data.people.find(p=>p.id===id)?.name||'Unassigned';
-const activeSites=()=>data.sites.filter(s=>!s.removedFromCustomer);
+const activeSites=()=>data.sites.filter(s=>!s.removedFromCustomer&&!s.deletedAt);
 const site=id=>data.sites.find(s=>s.id===id)?.name||'Property';
 const manager=()=>data.me.role==='Manager',client=()=>data.me.role==='Client';
 const iconPaths={Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','Work orders':'M6 4h12v17H6z M9 4V2h6v2 M9 10h6 M9 14h6',Schedule:'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h3',Properties:'M3 21h18 M5 21V8l9-4v17 M14 10h5v11 M8 10v2 M8 15v2',Maintenance:'M4 19l9-9 M14 4a5 5 0 0 0 6 6l-3-3 2-3a5 5 0 0 0-5 0z M3 20l2 1 2-2-2-2z',Billing:'M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h5',People:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-2a7 7 0 0 1 14 0v2 M16 4a4 4 0 0 1 0 7 M18 14a6 6 0 0 1 4 6'};
@@ -78,7 +78,12 @@ function customers(){
    return record('customer-detail',p.id,p.name,p.email+' · '+n+(n===1?' property':' properties'),p.active?'Active':'Disabled','People');
  }).join('')+(clients.length?'':empty('No customers yet.'))+'</div></div>';
 }
-function collection(){if(page==='Customers')return customers();if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${activeSites().map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}${manager()?'<br>'+e(data.people.find(c=>c.id===s.client)?.email||''):''}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`;
+function removedProperties(){
+ if(!manager())return '';
+ const sites=data.sites.filter(s=>s.removedFromCustomer&&!s.deletedAt);
+ return sites.length?'<details class="panel"><summary>Removed from customers ('+sites.length+')</summary>'+sites.map(s=>record('site-detail',s.id,s.name,s.address+' · '+person(s.client),'Removed','Properties')).join('')+'</details>':'';
+}
+function collection(){if(page==='Customers')return customers();if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${activeSites().map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}${manager()?'<br>'+e(data.people.find(c=>c.id===s.client)?.email||''):''}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`+removedProperties();
  if(page==='Maintenance')return header(page,'Preventive work by property and next due date.',manager()?button('New plan','plan-form','','primary'):'')+panel('Maintenance plans',[...data.plans].sort((a,b)=>a.due.localeCompare(b.due)).map(p=>record('plan-detail',p.id,p.title,`${site(p.site)} · Every ${p.interval} days · Due ${dateText(p.due)}`,p.active?'Active':'Paused','Maintenance')).join('')||empty('No maintenance plans yet.'))+(manager()?button('Generate due work orders','generate'):'');
  if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):button('My statement','statement',data.me.id))+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
  return header('People','Client, technician, and manager access.','<div class="actions">'+button('Assign client email','assign-client','','primary')+button('Add person','account-form')+'</div>')+panel('Directory',data.people.map(p=>record('account-form',p.id,p.name,p.email+' · '+p.role,p.active?(p.role==='Client'?(p.verified?'Email verified':'Awaiting verification'):'Active'):'Disabled','People')).join(''));}
@@ -256,12 +261,31 @@ async function savePropertyEmail(f,p){
  const site=data.sites.find(x=>x.id===saved.siteId);if(site&&p.mode!=='new')propertyDetail(site);
  toast('Property linked to '+email);
 }
-function propertyDetail(s){const jobs=data.jobs.filter(j=>j.site===s.id);dialog(s.name,`<p class="facts">${e(s.address)}<br>${e(s.contact)}</p><h3>Equipment register</h3><p class="pre">${e(s.equipment||'No equipment recorded.')}</p>${manager()?'<h3>Customer portal access</h3><p>'+e(person(s.client))+' · '+e(data.people.find(c=>c.id===s.client)?.email||'')+'</p><div class="actions">'+button('Link customer email','site-link',s.id)+button('Edit property','site-form',s.id)+'</div>':''}<h3>Work history</h3>${jobs.map(j=>jobRow(j)).join('')||empty('No service history.')}`);}
+function propertyDetail(s){const jobs=data.jobs.filter(j=>j.site===s.id);dialog(s.name,`<p class="facts">${e(s.address)}<br>${e(s.contact)}</p><h3>Equipment register</h3><p class="pre">${e(s.equipment||'No equipment recorded.')}</p>${manager()?'<h3>Customer portal access</h3><p>'+e(person(s.client))+' · '+e(data.people.find(c=>c.id===s.client)?.email||'')+'</p><div class="actions">'+button('Link customer email','site-link',s.id)+button('Edit property','site-form',s.id)+button('Delete property','delete-property-form',s.id,'danger-outline')+'</div>':''}<h3>Work history</h3>${jobs.map(j=>jobRow(j)).join('')||empty('No service history.')}`);}
+const deletePhrase='I WANT TO DELETE THIS PROPERTY';
+function confirmDeletion(s){
+ if(!manager()||!s||s.deletedAt)return;
+ dialog('Delete property','<p><strong>'+e(s.name)+'</strong><br>'+e(s.address)+'<br>'+e(person(s.client))+'</p>'+
+ '<p>Deleting removes this property from dispatch and future assignments. Completed service and billing records keep their historical address. This action cannot be undone.</p>'+
+ '<p id="delete-phrase">Type <strong>I WANT TO DELETE THIS PROPERTY</strong> to confirm.</p>'+
+ '<form data-form="delete-property" data-id="'+e(s.id)+'" data-version="'+e(s.version)+'"><label>Deletion confirmation<input name="confirmation" aria-describedby="delete-phrase" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>'+
+ '<p class="error" role="alert"></p><div class="actions">'+button('Cancel','site-detail',s.id)+'<button class="danger-button" type="submit" disabled>Permanently delete property</button></div></form>');
+ modal.querySelector('[name=confirmation]').focus();
+}
+async function deleteSite(f,p){
+ if(p.confirmation!==deletePhrase)throw Error('Type the exact deletion phrase.');
+ const site=data.sites.find(s=>s.id===p.id);
+ const payload={site:p.id,version:p.version,confirmation:p.confirmation};
+ await api('field',{operation:'delete-property',data:{...payload,requestId:requestKey(f,payload)}});
+ data=await api('workspace');modal.close();render();
+ if(page==='Customers'&&site)customerDetail(data.people.find(c=>c.id===site.client));
+ toast('Property deleted');
+}
 function planForm(p){if(!activeSites().length)return dialog('New maintenance plan',`<p>Add a property first.</p>${button('Add property','site-form')}`);dialog(p?'Edit maintenance plan':'New maintenance plan',form('plan',p,(p?`<p>${e(site(p.site))}</p>`:select('Property','site',rowsOptions(activeSites())))+field('Task name','title',p?.title)+select('Service category','category',data.categories,p?.category||'Building maintenance')+`<div class="two">${field('Next due date','due',p?.due||centralDay(),'date')}${field('Repeat every (days)','interval',p?.interval||90,'number',true,'min="1" max="730"')}</div>`+area('Maintenance checklist','details',p?.details)+select('Plan status','active',[['true','Active'],['false','Paused']],String(p?.active??true))));}
 function propertySelection(customer){
  const key=s=>JSON.stringify([s.name.trim().toLowerCase(),s.address.trim().toLowerCase()]);
  const owned=new Set(activeSites().filter(s=>s.client===customer?.id).map(key)),unique=new Map();
- for(const s of data.sites){const k=key(s);if(!owned.has(k)&&!unique.has(k))unique.set(k,s);}
+ for(const s of data.sites){if(s.deletedAt)continue;const k=key(s);if(!owned.has(k)&&!unique.has(k))unique.set(k,s);}
  const choices=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name)||a.address.localeCompare(b.address));
  return '<fieldset class="property-picker"><legend>Properties</legend>'+
  (choices.length?'<label>Find an existing property<input type="search" data-filter-list="property-choices" placeholder="Property name or address"></label><div id="property-choices">'+choices.map(s=>'<label class="property-choice"><input type="checkbox" name="sourceProperty" data-version="'+e(s.version)+'" value="'+e(s.id)+'"><span><strong>'+e(s.name)+'</strong><small>'+e(s.address)+'</small></span></label>').join('')+'</div><p class="meta">Select any addresses this customer uses. Other customers’ work and billing history stays private.</p>':'<p class="meta">All available addresses are already linked, or you can enter a new address below.</p>')+
@@ -430,6 +454,7 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  case 'resend':return verifyForm(await api('resend',{challenge:challenge.challenge}));
  case 'assign-client':case 'new-customer':return customerForm();
  case 'hourly-tiers':return hourlyTiers();case 'customer-rate':return customerRate(id);case 'add-labor':return addLabor(el.form);
+ case 'delete-property-form':return confirmDeletion(s);
  case 'edit-customer-sites':return editCustomerProperties(data.people.find(c=>c.id===id));
  case 'customer-detail':return customerDetail(data.people.find(c=>c.id===id));
  case 'property-row':{const list=el.form.querySelector('[data-property-rows]');list.insertAdjacentHTML('beforeend',newAddressRow());list.lastElementChild.querySelector('input').focus();return;}
@@ -474,12 +499,21 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||pending)return;pending=true;try{await act(el.dataset.act,el.dataset.id,el);}catch(err){const box=modal.open?modal.querySelector('#dialogerror'):null;if(box)box.textContent=err.message;else toast(err.message);}finally{pending=false;}});
 document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset.form)return;ev.preventDefault();if(pending)return;pending=true;const submit=f.querySelector('[type=submit]');if(submit)submit.disabled=true;
  const fd=new FormData(f),p=Object.fromEntries(fd);if(f.dataset.id){p.id=f.dataset.id;p.version=Number(f.dataset.version);}if('active'in p)p.active=p.active==='true';const action=f.dataset.form;
- try{if(['set-tiers','assign-rate'].includes(action)){await savePricing(f,p);return;}if(action==='bill'&&f.querySelector('[data-hourly]')){await saveLaborBill(f,p);return;}if(action==='edit-customer-sites'){await updateCustomerSites(f,ev.submitter?.value==='remove'?'remove':'edit');return;}if(['customer-sites','customer-create'].includes(action)){await saveCustomerProperties(f,p);return;}if(action==='property-email'){await savePropertyEmail(f,p);return;}if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
+ try{if(action==='delete-property'){await deleteSite(f,p);return;}if(['set-tiers','assign-rate'].includes(action)){await savePricing(f,p);return;}if(action==='bill'&&f.querySelector('[data-hourly]')){await saveLaborBill(f,p);return;}if(action==='edit-customer-sites'){await updateCustomerSites(f,ev.submitter?.value==='remove'?'remove':'edit');return;}if(['customer-sites','customer-create'].includes(action)){await saveCustomerProperties(f,p);return;}if(action==='property-email'){await savePropertyEmail(f,p);return;}if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
  if(action==='bill'){p.lines=fd.getAll('description').map((description,i)=>({description,qty:Number(fd.getAll('qty')[i]),cents:Math.round(Number(fd.getAll('dollars')[i])*100)}));p.taxCents=Math.round(Number(p.tax)*100);}
  if(action==='payment')p.cents=Math.round(Number(p.amount)*100);await submitCommand(action,p);}
  }catch(err){const box=f.querySelector('.error');if(box)box.textContent=err.message;if(err.status===409){data=await api('workspace');render();}}
- finally{pending=false;if(submit)submit.disabled=false;}});
+ finally{pending=false;if(submit)submit.disabled=action==='delete-property'&&f.elements.confirmation.value!==deletePhrase;}});
+for(const event of ['copy','cut','paste','drop','dragstart','beforeinput']){
+ document.addEventListener(event,ev=>{
+   if(!ev.target.matches?.('form[data-form="delete-property"] [name=confirmation]'))return;
+   if(event!=='beforeinput'||/paste|drop|yank|replacement/i.test(ev.inputType||''))ev.preventDefault();
+ });
+}
 document.addEventListener('input',ev=>{
+ if(ev.target.name==='confirmation'&&ev.target.form?.dataset.form==='delete-property'){
+   ev.target.form.querySelector('[type=submit]').disabled=ev.target.value!==deletePhrase;
+ }
  const editRow=ev.target.closest('[data-edit-site]');
  if(editRow&&['editName','editAddress'].includes(ev.target.name))editRow.querySelector('[name=editSite]').checked=true;
  if(ev.target.name==='allSites')for(const box of ev.target.form.querySelectorAll('[name=editSite]'))box.checked=ev.target.checked;

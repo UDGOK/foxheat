@@ -99,6 +99,14 @@ async function main(){
   const removed=(await request('workspace',null,B.cookie)).data.sites.filter(s=>additions.includes(s.id));
   assert.ok(removed.length===2&&removed.every(s=>s.removedFromCustomer&&s.version===3));
   await doAs(B.cookie,'job',{...base,site:additions[1]},403);
+  const phrase='I WANT TO DELETE THIS PROPERTY';
+  const del={site:additions[1],version:3,confirmation:phrase,requestId:crypto.randomUUID()};
+  await work('delete-property',{...del,confirmation:'delete'},manager,400);
+  await work('delete-property',del,B.cookie,403);
+  await work('delete-property',{...del,version:2},manager,409);
+  await work('delete-property',{...del,site:site.id,version:site.version},manager,409);
+  await work('delete-property',del);await work('delete-property',del);
+  assert.ok(!(await request('workspace',null,manager)).data.sites.some(s=>s.id===del.site));
   await work('equipment',{site:site.id,name:'QA rooftop',model:'QA-1',serial:tag,warranty:'Unknown'},T.cookie);
   const unit=(await work('view',{},A.cookie)).data.assets.find(x=>x.serial===tag);
   assert.ok(unit);assert.ok(!(await work('view',{},B.cookie)).data.assets.some(x=>x.id===unit.id));

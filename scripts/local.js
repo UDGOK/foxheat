@@ -4,10 +4,11 @@ const {createService}=require('../lib/service');
 function sqliteStore(filename) {
   const db=new DatabaseSync(filename);let queue=Promise.resolve();
   return {db,async open(){db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');},
-    transaction(fn){const task=queue.then(async()=>{
+    transaction(fn,scope){const task=queue.then(async()=>{
       db.exec('BEGIN IMMEDIATE');
       try{const found=db.prepare('SELECT id,payload FROM records').all(),before=new Map(found.map(x=>[x.id,x.payload]));
         const rows=found.map(x=>JSON.parse(x.payload));const result=await fn(rows);
+        if(scope?.action==='delete-property'&&before.has(scope.site)&&!rows.some(r=>r.id===scope.site))db.prepare('DELETE FROM records WHERE id=?').run(scope.site);
         const put=db.prepare('INSERT INTO records VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload');
         for(const row of rows){const data=JSON.stringify(row);if(before.get(row.id)!==data)put.run(row.id,data);}
         db.exec('COMMIT');return result;

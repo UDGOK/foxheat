@@ -113,6 +113,25 @@ async function main(){
     await dialog.getByRole('button',{name:'Save document'}).click();
     await dialog.getByText('Service labor',{exact:true}).waitFor();
     assert.match(await dialog.innerText(),/156\.25/);
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByRole('navigation').getByRole('button',{name:'Customers',exact:true}).click();
+    await page.getByRole('button',{name:/Portfolio Customer/}).click();
+    await dialog.getByRole('button',{name:/West Warehouse/}).click();
+    await dialog.getByRole('button',{name:'Delete property',exact:true}).click();
+    const phrase='I WANT TO DELETE THIS PROPERTY',confirmation=dialog.getByLabel('Deletion confirmation');
+    const destroy=dialog.getByRole('button',{name:'Permanently delete property'});
+    assert.ok(await destroy.isDisabled());
+    for(const type of ['copy','cut','paste','drop','dragstart']){
+      assert.ok(await confirmation.evaluate((el,t)=>!el.dispatchEvent(new Event(t,{bubbles:true,cancelable:true})),type));
+    }
+    assert.ok(await confirmation.evaluate(el=>!el.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertFromPaste',bubbles:true,cancelable:true}))));
+    await confirmation.pressSequentially(phrase.toLowerCase());
+    assert.ok(await destroy.isDisabled());
+    await confirmation.fill('');await confirmation.pressSequentially(phrase);
+    await destroy.click();
+    await dialog.getByRole('heading',{name:'Portfolio Customer'}).waitFor();
+    assert.equal(await dialog.getByRole('button',{name:/West Warehouse/}).count(),0);
+    await dialog.getByRole('button',{name:/East Warehouse/}).waitFor();
     assert.deepEqual(errors,[]);console.log('Mobile navigation, layout, account, property, and service request passed at 390 × 844.');
   }finally{await browser.close();}
 }

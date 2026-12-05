@@ -23,3 +23,8 @@ form[data-form="property-email"] label:has(input[type="checkbox"]){display:flex;
 #property-choices [hidden],#customer-directory [hidden]{display:none!important}
 .new-address{border-top:1px solid #ccd9dc;margin:12px 0;padding-top:8px}
 form[data-form="edit-customer-sites"] .property-choice{display:flex;align-items:center;gap:10px}
+
+.danger-outline{border-color:#9c382b;color:#872d23}
+.danger-button{background:#872d23;color:white;border:1px solid #70281e}
+.danger-button:disabled{opacity:.48;cursor:not-allowed}
+form[data-form="delete-property"] input{font-family:ui-monospace,monospace}

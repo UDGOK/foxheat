@@ -26,7 +26,7 @@ module.exports=async(req,res)=>{
     if(['field','contact'].includes(action)){
       const session=require('./strapi-session');
       const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
-      const sharedAction=action==='field'&&process.env.FOX_RECORD_DATABASE_URL&&['link-property-email','customer-properties','customer-pricing'].includes(body.operation);
+      const sharedAction=action==='field'&&process.env.FOX_RECORD_DATABASE_URL&&['link-property-email','customer-properties','customer-pricing','delete-property'].includes(body.operation);
       if(sharedAction||!await session.supportsFieldTools()){
         let result;
         if(action==='field'){
@@ -51,7 +51,7 @@ module.exports=async(req,res)=>{
     const data=await reply.json();
     if(action==='field'&&reply.status===400&&data.error==='Unknown field operation.'){
       const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-      if(['link-property-email','customer-properties','customer-pricing'].includes(body?.operation)){
+      if(['link-property-email','customer-properties','customer-pricing','delete-property'].includes(body?.operation)){
         const actor=await require('./strapi-session').principal(req);
         const service=await require('./runtime')();
         const result=await service.fieldForVerifiedAccount(actor,body);

@@ -63,3 +63,24 @@ test('customer portfolio supports mixed additions, edits, removal, and restorati
  assert.equal(props[1].removedFromCustomer,undefined);assert.equal(visible(rows,customer).sites.length,3);
  assert.equal(rows.find(s=>s.id===siteId).client,first.id);
 });
+test('permanent deletion checks manager, exact phrase, scope and active obligations; historical documents retain the address',async()=>{
+ const {deleteProperty}=require('../lib/property-email');
+ const rows=setup(),{siteId}=await apply(rows,{equipment:'Private note'});
+ const p={site:siteId,version:1,requestId:randomUUID(),confirmation:'I WANT TO DELETE THIS PROPERTY'};
+ assert.throws(()=>deleteProperty(rows,first,p),/Manager/);
+ assert.throws(()=>deleteProperty(rows,manager,{...p,confirmation:p.confirmation+' '}),/exact/);
+ rows.push({id:'wo',kind:'job',site:siteId,status:'Scheduled',client:first.id});
+ assert.throws(()=>deleteProperty(rows,manager,p),/open work/);
+ rows.at(-1).status='Complete';
+ rows.push({id:'plan',kind:'plan',site:siteId,active:true});
+ assert.throws(()=>deleteProperty(rows,manager,p),/maintenance/);
+ rows.at(-1).active=false;
+ const result=deleteProperty(rows,manager,p);
+ assert.equal(result.historical,true);assert.deepEqual(deleteProperty(rows,manager,p),result);
+ const history=rows.find(s=>s.id===siteId);
+ assert.equal(history.address,'10 Example Street');assert.ok(history.deletedAt);assert.equal(history.equipment,undefined);
+ await assert.rejects(apply(rows,{mode:'register',source:siteId,version:history.version,email:next.email}),/Property changed/);
+ const fresh=await apply(rows,{});assert.notEqual(fresh.siteId,siteId);
+ assert.equal(deleteProperty(rows,manager,{...p,site:fresh.siteId,requestId:randomUUID()}).historical,false);
+ assert.ok(!rows.some(s=>s.id===fresh.siteId));
+});
