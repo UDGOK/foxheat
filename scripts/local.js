@@ -19,12 +19,12 @@ async function start() {
   process.chdir(path.join(__dirname,'..'));if(fs.existsSync('.env'))process.loadEnvFile('.env');
   fs.mkdirSync('.tmp',{recursive:true});const service=createService(sqliteStore('.tmp/local.sqlite'),process.env);await service.init();
   await service.maintenance();setInterval(()=>service.maintenance().catch(console.error),900000).unref();
-  const assets={'/':'index.html','/app.js':'app.js','/app.css':'app.css','/fox.svg':'fox.svg','/app.webmanifest':'app.webmanifest','/icon.png':'icon.png'};
-  const types={html:'text/html',js:'application/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png'};
+  const assets={'/':'index.html','/app.js':'app.js','/app.css':'app.css','/fox-mark.webp':'fox-mark.webp','/app.webmanifest':'app.webmanifest','/icon.png':'icon.png'};
+  const types={html:'text/html',js:'application/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp'};
   const server=http.createServer(async(req,res)=>{
     try{const route=req.url.split('?')[0];
       if(Object.hasOwn(assets,route)&&req.method==='GET'){const f=assets[route];res.setHeader('Content-Type',types[f.split('.').pop()]);return res.end(fs.readFileSync(path.join('portal/public',f)));}
-      const match=/^\/api\/fox\/(login|command|workspace|logout)$/.exec(route);
+      const match=/^\/api\/fox\/(login|command|workspace|logout|verify|resend|activate)$/.exec(route);
       if(!match||req.method!==(match[1]==='workspace'?'GET':'POST')){res.writeHead(404);return res.end();}
       let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>100000){res.writeHead(413);return res.end();}}
       const reply=await service.handle(match[1],{body:raw?JSON.parse(raw):{},cookie:req.headers.cookie,intent:req.headers['x-fox-portal'],ip:req.socket.remoteAddress});

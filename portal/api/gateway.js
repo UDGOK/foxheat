@@ -1,10 +1,18 @@
-const routes={login:'POST',logout:'POST',workspace:'GET',command:'POST'};
+const routes={login:'POST',activate:'POST',verify:'POST',resend:'POST',logout:'POST',workspace:'GET',command:'POST'};
 module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   const action=req.query.action;
   if(typeof action!=='string'||!Object.hasOwn(routes,action)||req.method!==routes[action])return res.status(404).json({error:'Route unavailable.'});
   if(req.headers['x-fox-portal']!=='service-desk')return res.status(403).json({error:'Open the Fox service portal.'});
-  if(!process.env.STRAPI_URL)return res.status(503).json({error:'Set STRAPI_URL in the Vercel project to connect dispatch.'});
+  if(!process.env.STRAPI_URL){
+    try{
+      const service=await require('../server/runtime')();
+      const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+      const result=await service.handle(action,{body,cookie:req.headers.cookie,intent:req.headers['x-fox-portal'],ip:req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'proxy'});
+      if(result.cookie)res.setHeader('Set-Cookie',result.cookie);
+      return res.status(result.status).json(result.body);
+    }catch(err){console.error('Service initialization failed:',err.name,err.code||'');return res.status(503).json({error:'The service desk is temporarily unavailable.'});}
+  }
   try {
     const url=new URL('/api/fox/'+action,process.env.STRAPI_URL);
     if(url.protocol!=='https:')throw new Error('HTTPS origin required');

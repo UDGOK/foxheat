@@ -1,0 +1,31 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createService}=require('../lib/service'),{sqliteStore}=require('../scripts/local');
+const otp=require('../lib/verification');
+const env={FOX_MANAGER_EMAIL:'manager@example.test',FOX_MANAGER_PASSWORD:'valid-manager-password',FOX_SESSION_SECRET:'test-signing-secret-'.repeat(3)};
+test('assigned email activation, first login OTP, failed attempts, replay, email reassignment and expiry',async()=>{
+  const store=sqliteStore(':memory:'),mail=new Map(),service=createService(store,env,{sendCode:async m=>mail.set(m.to,m.code)});
+  await service.init();
+  const call=(act,body={},cookie='')=>service.handle(act,{body,cookie,intent:'service-desk',ip:'otp-test'});
+  const manager=await call('login',{email:env.FOX_MANAGER_EMAIL,password:env.FOX_MANAGER_PASSWORD});const mc=manager.cookie.split(';')[0];
+  const email='personal@example.test',password='my-personal-password';
+  const newPerson=await call('command',{action:'account',data:{name:'Customer',email,role:'Client'}},mc);
+  assert.equal(newPerson.status,200);
+  const activation=await call('activate',{email});assert.equal(activation.status,202);assert.ok(!activation.cookie);
+  const key=activation.body.challenge;
+  assert.equal((await call('resend',{challenge:key})).status,429);
+  assert.equal((await call('verify',{challenge:key,code:'xxxxxx',newPassword:password})).status,400);
+  const verified=await call('verify',{challenge:key,code:mail.get(email),newPassword:password});
+  assert.equal(verified.status,200);assert.equal(verified.body.me.role,'Client');assert.ok(verified.body.me.verified);
+  assert.equal((await call('verify',{challenge:key,code:mail.get(email),newPassword:password})).status,401);
+  assert.equal((await call('login',{email,password})).status,200);
+  const nextEmail='new@example.test';
+  const updated=await call('command',{action:'account',data:{...verified.body.me,email:nextEmail}},mc);assert.equal(updated.status,200);
+  assert.equal((await call('workspace',{},verified.cookie)).status,401);
+  const check=await call('login',{email:nextEmail,password});assert.equal(check.status,202);assert.ok(!check.cookie);
+  for(let i=0;i<5;i++)assert.equal((await call('verify',{challenge:check.body.challenge,code:'wrong'})).status,400);
+  assert.equal((await call('verify',{challenge:check.body.challenge,code:mail.get(nextEmail)})).status,401);
+  const actor={id:crypto.randomUUID(),active:true,role:'Client'};const issued=otp.issue(actor,'test',{now:1});
+  assert.throws(()=>otp.resolve(actor,issued.challenge,600002),/expired/);
+  store.db.close();
+});
+

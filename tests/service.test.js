@@ -4,9 +4,9 @@ const {generate,today}=require('../lib/domain');
 const env={FOX_MANAGER_NAME:'Dispatch',FOX_MANAGER_EMAIL:'ops@example.test',FOX_MANAGER_PASSWORD:'manager-pass-example',FOX_SESSION_SECRET:'ci-only-'.repeat(8)};
 test('dispatch, access boundaries, recurring visits, payments, revocation and durable storage',async()=>{
  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fox-test-')),filename=path.join(tmp,'data.db');
- const store=sqliteStore(filename);const service=createService(store,env);await service.init();
+ const store=sqliteStore(filename);const mailbox=new Map();const service=createService(store,env,{sendCode:async m=>mailbox.set(m.to,m.code)});await service.init();
  const call=(route,body,cookie)=>service.handle(route,{intent:'service-desk',body,cookie,ip:'test'});
- const login=async(email,password)=>{const r=await call('login',{email,password});assert.equal(r.status,200);return r.cookie.split(';')[0];};
+ const login=async(email,password)=>{let r=await call('login',{email,password});if(r.status===202){assert.ok(!r.cookie);r=await call('verify',{challenge:r.body.challenge,code:mailbox.get(email)});}assert.equal(r.status,200);return r.cookie.split(';')[0];};
  const cmd=(cookie,action,data)=>call('command',{action,data},cookie);
  const ok=async promise=>{const r=await promise;assert.equal(r.status,200,JSON.stringify(r.body));return r.body;};
  const mgr=await login(env.FOX_MANAGER_EMAIL,env.FOX_MANAGER_PASSWORD);
