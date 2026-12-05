@@ -11,7 +11,7 @@ export default function useFlight(){
     let origin=scrollY;
     const smooth=t=>t*t*(3-2*t);
     function tick(now){
-      if(last!==undefined)elapsed+=Math.min(now-last,100);
+      if(last!==undefined)elapsed+=now-last;
       last=now;
       const destination=stops[index].getBoundingClientRect().top+scrollY;
       window.scrollTo({top:origin+(destination-origin)*smooth(Math.min(1,elapsed/3000)),behavior:'instant'});
@@ -24,7 +24,7 @@ export default function useFlight(){
     const stop=()=>setPlaying(false);
     const key=e=>{if(['Escape','PageDown','PageUp','ArrowDown','ArrowUp','Home','End',' '].includes(e.key))stop();};
     const hide=()=>{if(document.hidden)stop();};
-    const click=e=>{if(e.target.closest('a,button,input')&&!e.target.closest('.flight-control'))stop();};
+    const click=e=>{if(e.target.closest('a,button,input')&&!e.target.closest('.flight-control,.explore,.play-from'))stop();};
     window.addEventListener('wheel',stop,{passive:true});window.addEventListener('touchstart',stop,{passive:true});
     window.addEventListener('keydown',key);document.addEventListener('click',click);document.addEventListener('visibilitychange',hide);
     frame=requestAnimationFrame(tick);
