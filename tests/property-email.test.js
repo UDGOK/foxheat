@@ -42,3 +42,24 @@ test('new clients use email activation; staff and disabled accounts cannot be li
  rows.push({...next,role:'Technician',email:'staff@example.test'}, {...next,active:false,email:'inactive@example.test'});
  for(const email of ['staff@example.test','inactive@example.test'])await assert.rejects(apply(rows,{email}),/active client/);
 });
+test('customer portfolio supports mixed additions, edits, removal, and restoration',async()=>{
+ const {batchItems,assignProperties}=require('../lib/property-email');
+ const rows=setup();
+ const {siteId}=await apply(rows,{contact:'Private number'});
+ const request={email:'portfolio@example.test',customerName:'Portfolio',properties:[
+   {source:siteId,version:1},{name:'West',address:'12 QA Ave'},{name:'East',address:'14 QA Ave'}],requestId:randomUUID()};
+ const send=(p,actor=manager)=>assignProperties(rows,actor,p,batchItems(p),async()=>'test-hash');
+ const added=await send(request);assert.equal(added.siteIds.length,3);
+ assert.deepEqual(await send(request),added);
+ const customer=rows.find(r=>r.id===added.clientId);
+ assert.equal(customer.needsActivation,true);
+ const props=visible(rows,customer).sites;assert.equal(props[0].contact,'');
+ const changes={client:customer.id,email:customer.email,change:'edit',requestId:randomUUID(),properties:props.slice(1).map(s=>({source:s.id,version:s.version,name:s.name+' Wing',address:s.address}))};
+ await assert.rejects(send(changes,first),/Manager/);
+ await send(changes);assert.equal(props[1].name,'West Wing');
+ const remove={...changes,change:'remove',requestId:randomUUID(),properties:[{source:props[1].id,version:2}]};
+ await send(remove);assert.ok(props[1].removedFromCustomer);
+ await send({...changes,change:'add',requestId:randomUUID(),properties:[{source:props[1].id,version:3}]});
+ assert.equal(props[1].removedFromCustomer,undefined);assert.equal(visible(rows,customer).sites.length,3);
+ assert.equal(rows.find(s=>s.id===siteId).client,first.id);
+});

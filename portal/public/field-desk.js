@@ -13,7 +13,7 @@ const card=(title,body)=>'<article><strong>'+esc(title)+'</strong>'+body+'</arti
 const items=(rows,fn,empty)=>rows.length?rows.map(fn).join(''):'<p>'+esc(empty)+'</p>';
 const person=id=>data.people.find(p=>p.id===id)?.name||'Dispatch queue';
 const site=id=>data.sites.find(s=>s.id===id)?.name||'Property';
-const siteList=()=>data.sites.map(s=>[s.id,s.name+' · '+s.address]);
+const siteList=()=>data.sites.filter(s=>!s.removedFromCustomer).map(s=>[s.id,s.name+' · '+s.address]);
 const jobList=()=>data.jobs.map(j=>[j.id,'WO-'+j.number+' · '+j.title]);
 const techs=()=>data.people.filter(t=>t.role==='Technician').map(t=>[t.id,t.name]);
 async function api(operation,fields={}){

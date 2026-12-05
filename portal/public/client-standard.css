@@ -13,3 +13,13 @@ form[data-form="property-email"] label:has(input[type="checkbox"]){display:flex;
 .iphone-install summary{cursor:pointer;padding:12px 0;font-weight:600}
 .iphone-install p{line-height:1.5;margin:0 0 12px}
 @media(display-mode:standalone){body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}}
+
+.property-picker{min-width:0;margin:16px 0;border:1px solid #b9cbd0;border-radius:10px;padding:12px}
+.property-picker legend{font-weight:700}
+#property-choices{max-height:230px;overflow:auto;margin:10px 0}
+.property-picker .property-choice{display:flex;align-items:center;gap:12px;padding:9px 2px;margin:0;border-bottom:1px solid #dbe3e6}
+.property-choice input[type=checkbox]{min-height:18px;width:18px;height:18px;flex:none}
+.property-choice small{display:block;color:#465c64}
+#property-choices [hidden],#customer-directory [hidden]{display:none!important}
+.new-address{border-top:1px solid #ccd9dc;margin:12px 0;padding-top:8px}
+form[data-form="edit-customer-sites"] .property-choice{display:flex;align-items:center;gap:10px}

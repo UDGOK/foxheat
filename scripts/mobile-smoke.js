@@ -61,6 +61,42 @@ async function main(){
     await page.getByRole('button',{name:'Submit request'}).click();
     await page.getByRole('button',{name:/Inspect air handler/}).click();
     await page.getByRole('heading',{name:'Progress history'}).waitFor();
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();
+    await page.goto(origin+'/desk.html?entry=owner&view=customers');
+    await page.getByRole('heading',{name:'Customers',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Add customer'}).click();
+    await dialog.getByLabel('Full name / company').fill('Portfolio Customer');
+    await dialog.getByLabel('Customer email').fill('portfolio@example.test');
+    await dialog.getByRole('checkbox',{name:/Mobile test property/}).check();
+    for(const name of ['West','East']){
+      await dialog.getByRole('button',{name:'Add another address'}).click();
+      await dialog.getByLabel('Property name',{exact:true}).last().fill(name+' Office');
+      await dialog.getByLabel('Service address',{exact:true}).last().fill(name+' Street');
+    }
+    await dialog.getByRole('button',{name:'Save customer'}).click();
+    await dialog.getByRole('heading',{name:'Portfolio Customer'}).waitFor();
+    await dialog.getByRole('button',{name:/East Office/}).waitFor();
+    await dialog.getByRole('button',{name:'Edit or remove properties'}).click();
+    for(const name of ['West','East']){
+      const row=dialog.locator('[data-edit-site]').filter({hasText:name+' Office'});
+      await row.getByLabel('Property name',{exact:true}).fill(name+' Warehouse');
+    }
+    await dialog.getByRole('button',{name:'Save selected edits'}).click();
+    await dialog.getByRole('button',{name:/West Warehouse/}).waitFor();
+    await dialog.getByRole('button',{name:'Edit or remove properties'}).click();
+    await dialog.getByLabel('Select West Warehouse').check();
+    await dialog.getByLabel('Select East Warehouse').check();
+    page.once('dialog',prompt=>prompt.accept());
+    await dialog.getByRole('button',{name:'Remove selected properties'}).click();
+    await dialog.getByRole('heading',{name:'Portfolio Customer'}).waitFor();
+    assert.equal(await dialog.getByRole('button',{name:/Warehouse/}).count(),0);
+    await dialog.getByRole('button',{name:/Mobile test property/}).waitFor();
+    await dialog.getByRole('button',{name:'Add properties'}).click();
+    await dialog.getByRole('checkbox',{name:/West Warehouse/}).check();
+    await dialog.getByRole('checkbox',{name:/East Warehouse/}).check();
+    await dialog.getByRole('button',{name:'Save properties'}).click();
+    await dialog.getByRole('button',{name:/West Warehouse/}).waitFor();
+    await dialog.getByRole('button',{name:/East Warehouse/}).waitFor();
     assert.deepEqual(errors,[]);console.log('Mobile navigation, layout, account, property, and service request passed at 390 × 844.');
   }finally{await browser.close();}
 }

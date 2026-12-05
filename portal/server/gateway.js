@@ -50,7 +50,7 @@ module.exports=async(req,res)=>{
     const data=await reply.json();
     if(action==='field'&&reply.status===400&&data.error==='Unknown field operation.'){
       const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-      if(body?.operation==='link-property-email'){
+      if(['link-property-email','customer-properties'].includes(body?.operation)){
         const actor=await require('./strapi-session').principal(req);
         const service=await require('./runtime')();
         const result=await service.fieldForVerifiedAccount(actor,body);
