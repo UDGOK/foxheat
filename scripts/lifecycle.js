@@ -1,0 +1,70 @@
+'use strict';
+// End-to-end API acceptance suite. Only run with synthetic accounts in a disposable environment.
+const assert=require('node:assert/strict'),fs=require('node:fs');
+if(fs.existsSync('.env'))process.loadEnvFile('.env');
+const origin=process.env.TEST_ORIGIN||'http://127.0.0.1:1337';
+async function request(action,body,cookie='',expected=200){
+  const r=await fetch(origin+'/api/fox/'+action,{method:body?'POST':'GET',headers:{'X-Fox-Portal':'service-desk','Content-Type':'application/json',cookie},body:body?JSON.stringify(body):undefined});
+  const result=await r.json();assert.equal(r.status,expected,action+': '+JSON.stringify(result.error||'Unexpected response'));
+  return {data:result,cookie:r.headers.get('set-cookie')?.split(';')[0]};
+}
+async function main(){
+  const tag=Date.now().toString(36),pw='QA-'+crypto.randomUUID();
+  const manager=(await request('login',{email:process.env.FOX_MANAGER_EMAIL,password:process.env.FOX_MANAGER_PASSWORD})).cookie;
+  const doAs=(c,action,data,status=200)=>request('command',{action,data},c,status);
+  const users={};
+  for(const [name,role] of [['A','Client'],['B','Client'],['T','Technician'],['U','Technician']]){
+    const email='qa-'+name.toLowerCase()+'-'+tag+'@example.test';
+    const {data}=await doAs(manager,'account',{name:'QA '+name+' '+tag,role,email,password:name==='A'?'':pw});
+    const a=data.people.find(p=>p.email===email);
+    const login=()=>request('login',{email,password:pw},'',role==='Client'?202:200);
+    const step=name==='A'?await request('activate',{email},'',202):await login();
+    let session=step.cookie;
+    if(role==='Client'){
+      assert.ok(!session);const {challenge}=step.data;const inbox=JSON.parse(fs.readFileSync(process.env.FOX_TEST_INBOX,'utf8'));assert.equal(inbox.to,email);
+      await request('resend',{challenge},'',429);
+      await request('verify',{challenge,code:'wrong',newPassword:pw},'',400);
+      session=(await request('verify',{challenge,code:inbox.code,newPassword:pw})).cookie;
+      await request('verify',{challenge,code:inbox.code,newPassword:pw},'',401);
+      assert.ok((await request('login',{email,password:pw})).cookie);
+    }
+    users[name]={...a,cookie:session};
+  }
+  const {A,B,T,U}=users;
+  let result=await doAs(manager,'site',{name:'QA site '+tag,client:A.id,address:'Example address',equipment:'RTU 1 · roof',contact:'QA'});
+  const site=result.data.sites.find(s=>s.client===A.id);
+  const base={title:'QA roof inspection',site:site.id,category:'Inspection',priority:'Priority',preferred:'2028-05-01'};
+  await doAs(B.cookie,'job',base,403);await doAs(T.cookie,'account',{},403);
+  result=await doAs(A.cookie,'job',base);let job=result.data.jobs[0];
+  const j2=(await doAs(manager,'job',{...base,title:'QA second visit'})).data.jobs.find(j=>j.title==='QA second visit'&&j.client===A.id);
+  const slot={tech:T.id,day:'2028-05-01',start:'09:00',duration:60};
+  result=await doAs(manager,'dispatch',{...slot,id:job.id,version:job.version});job=result.data.jobs.find(j=>j.id===job.id);
+  await doAs(manager,'dispatch',{...slot,id:j2.id,version:j2.version},409);
+  await doAs(U.cookie,'progress',{id:job.id,status:'On site',version:job.version},403);
+  await doAs(T.cookie,'progress',{id:job.id,version:job.version,status:'On site',note:'Technician arrived.'});
+  const customer=(await request('workspace',null,A.cookie)).data;
+  assert.equal(customer.jobs.find(j=>j.id===job.id).history.at(-1).text,'On site · Technician arrived.');
+  const other=(await request('workspace',null,B.cookie)).data;assert.equal(other.jobs.length,0);assert.equal(other.sites.length,0);
+  const bill={job:job.id,type:'Estimate',lines:[{description:'Inspection',qty:2,cents:12000}],taxCents:600,due:'2028-05-15'};
+  let estimate=(await doAs(manager,'bill',bill)).data.bills.find(b=>b.job===job.id);
+  await doAs(B.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'},403);
+  await doAs(A.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'});
+  const docs=(await doAs(manager,'convert',{id:estimate.id,version:2,due:'2028-05-30'})).data.bills;
+  const invoice=docs.find(b=>b.estimateId===estimate.id);assert.equal(invoice.total,24600);
+  await doAs(manager,'payment',{id:invoice.id,version:1,cents:11600,reference:'QA partial'});
+  await doAs(manager,'payment',{id:invoice.id,version:1,cents:11600,reference:'Retry'},409);
+  await doAs(manager,'payment',{id:invoice.id,version:2,cents:13000,reference:'QA balance'});
+  const paid=(await request('workspace',null,A.cookie)).data.bills.find(b=>b.id===invoice.id);
+  assert.equal(paid.payments.reduce((s,x)=>s+x.cents,0),paid.total);
+  assert.equal((await request('workspace',null,T.cookie)).data.bills.length,0);
+  const plan=(await doAs(manager,'plan',{site:site.id,title:'QA recurring',category:'Building maintenance',interval:30,due:'2025-01-01'})).data.plans.find(p=>p.client===A.id);
+  await doAs(manager,'generate',{});await doAs(manager,'generate',{});
+  const current=(await request('workspace',null,A.cookie)).data;
+  assert.equal(current.jobs.filter(j=>j.occurrence?.startsWith(plan.id+'/')).length,1);
+  const me=(await request('workspace',null,A.cookie)).data.me;
+  await doAs(manager,'account',{...me,active:false});
+  await request('workspace',null,A.cookie,401);await request('logout',{},T.cookie);await request('workspace',null,T.cookie,401);
+  console.log('PASS · assigned email activation, password + OTP, resend/replay protection, all three roles, client isolation, technician dispatch, progress, scheduling conflicts, estimates, approval, conversion, invoice payments, recurring maintenance, logout and revocation');
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});
+

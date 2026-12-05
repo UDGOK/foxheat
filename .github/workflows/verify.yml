@@ -44,6 +44,19 @@ jobs:
           NODE_OPTIONS="--require=$PWD/tests/ci-mail.cjs" npm start > /tmp/fox-strapi.log 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           node scripts/smoke.js || { tail -100 /tmp/fox-strapi.log; exit 1; }
+          node scripts/lifecycle.js
+      - name: Verify the integrated Vercel handler with PostgreSQL
+        run: |
+          npm --prefix portal install --no-fund --no-audit
+          export DATABASE_URL="postgres://fox_ci:ci_disposable_password@localhost:5432/fox_ci"
+          export FOX_TEST_INBOX="$RUNNER_TEMP/fox-gateway-inbox.json"
+          export FOX_EMAIL_FROM="Fox QA <qa@example.test>"
+          export RESEND_API_KEY="ci-isolated-transport"
+          export TEST_ORIGIN=http://127.0.0.1:4175
+          NODE_OPTIONS="--require=$PWD/tests/ci-mail.cjs" node --env-file=.env tests/http-gateway.cjs > /tmp/fox-gateway.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          node scripts/smoke.js || { tail -80 /tmp/fox-gateway.log; exit 1; }
+          node scripts/lifecycle.js
 
   mobile:
     runs-on: ubuntu-latest
@@ -61,3 +74,4 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
           NODE_PATH="$RUNNER_TEMP/fox-ui/node_modules" node scripts/mobile-smoke.js
+          NODE_PATH="$RUNNER_TEMP/fox-ui/node_modules" node scripts/public-check.js
