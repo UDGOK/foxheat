@@ -24,3 +24,19 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           node scripts/smoke.js || { tail -100 /tmp/fox-strapi.log; exit 1; }
 
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify the mobile service desk
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fox-ui" playwright-core@1.56.1 --no-audit --no-fund
+          node scripts/setup.js mobile-manager@example.test > /dev/null
+          npm run local > /tmp/fox-mobile.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          NODE_PATH="$RUNNER_TEMP/fox-ui/node_modules" node scripts/mobile-smoke.js

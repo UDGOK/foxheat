@@ -8,3 +8,5 @@ dist/
 public/uploads/*
 *.log
 
+
+!public/uploads/.gitkeep

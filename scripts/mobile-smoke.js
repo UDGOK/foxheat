@@ -1,0 +1,42 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright-core');
+const fs=require('node:fs');
+if(fs.existsSync('.env'))process.loadEnvFile('.env');
+async function main(){
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+    const errors=[];page.on('pageerror',err=>errors.push(err.message));
+    await page.goto('http://127.0.0.1:4173');
+    await page.getByLabel('Email address').fill(process.env.FOX_MANAGER_EMAIL);
+    await page.getByLabel('Password',{exact:true}).fill(process.env.FOX_MANAGER_PASSWORD);
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await page.getByRole('heading',{name:'Dispatch overview'}).waitFor();
+    for(const name of ['Work orders','Schedule','Properties','Maintenance','Billing','People']){
+      await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
+      await page.getByRole('heading',{name,exact:true,level:1}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Page overflow: '+name);
+    }
+    await page.getByRole('button',{name:'Add person'}).click();
+    await page.getByLabel('Full name / company').fill('Mobile test customer');
+    await page.getByLabel('Email',{exact:true}).fill('mobile@example.test');
+    await page.getByLabel('Initial password').fill('temporary-ui-test-secret');
+    await page.getByRole('button',{name:'Save changes'}).click();
+    await page.getByRole('button',{name:/Mobile test customer/}).waitFor();
+    await page.getByRole('navigation').getByRole('button',{name:'Properties'}).click();
+    await page.getByRole('button',{name:'Add property'}).click();
+    await page.getByLabel('Property name').fill('Mobile test property');
+    await page.getByLabel('Service address').fill('100 Example Ave');
+    await page.getByRole('button',{name:'Save changes'}).click();
+    await page.getByRole('button',{name:/Mobile test property/}).waitFor();
+    await page.getByRole('navigation').getByRole('button',{name:'Work orders'}).click();
+    await page.getByRole('button',{name:'New work order'}).click();
+    await page.getByLabel('Work order title').fill('Inspect air handler');
+    await page.getByRole('button',{name:'Submit request'}).click();
+    await page.getByRole('button',{name:/Inspect air handler/}).click();
+    await page.getByRole('heading',{name:'Progress history'}).waitFor();
+    assert.deepEqual(errors,[]);console.log('Mobile navigation, layout, account, property, and service request passed at 390 × 844.');
+  }finally{await browser.close();}
+}
+main().catch(err=>{console.error(err.message);process.exitCode=1;});
+
