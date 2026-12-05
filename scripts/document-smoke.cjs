@@ -66,8 +66,8 @@ async function main(){
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','150','-png',target,path.join(tmp,'export')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'export.png'))),want);
        await page.pdf({path:path.join(tmp,'invoice.pdf'),preferCSSPageSize:true,printBackground:true});
-       const printText=execFileSync('pdftotext',[path.join(tmp,'invoice.pdf'),'-'],{encoding:'utf8'});
-       assert.ok(printText.includes('Oklahoma service terms and conditions')&&printText.includes('Oklahoma customer rights'));
+       const printText=execFileSync('pdftotext',[path.join(tmp,'invoice.pdf'),'-'],{encoding:'utf8'}).replace(/\s+/g,' ').toLowerCase();
+       for(const phrase of ['oklahoma service terms and conditions','authorized work','payment schedule','parts and workmanship','oklahoma customer rights'])assert.ok(printText.includes(phrase),'Missing '+phrase+' in print: '+printText);
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','130','-png',path.join(tmp,'invoice.pdf'),path.join(tmp,'paper')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);
      }
