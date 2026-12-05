@@ -53,10 +53,86 @@ function jobList(){const matches=[...data.jobs].reverse().filter(j=>(!filter||j.
 function schedule(){const mon=shift(day,-((new Date(day+'T12:00Z').getUTCDay()+6)%7)),visits=data.jobs.filter(j=>j.day===day&&j.status!=='Cancelled').sort((a,b)=>a.start.localeCompare(b.start));return header('Schedule','Visit times are in Central Time.',data.me.role!=='Technician'?button('Request service','new-job','','primary'):'')+`<div class="panel"><div class="datebar">${button('Previous week','week','-7')}${button('Today','today')}${button('Next week','week','7')}<label>Go to date<input type="date" id="pickday" value="${day}"></label></div><div class="week">${Array.from({length:7},(_,i)=>{const d=shift(mon,i);return `<button class="${d===day?'active':''}" data-act="day" data-id="${d}"><small>${dateText(d,{weekday:'short'})}</small><strong>${Number(d.slice(-2))}</strong></button>`;}).join('')}</div></div>`+panel(dateText(day,{weekday:'long',month:'long',day:'numeric'}),visits.map(j=>jobRow(j,true)).join('')||empty('No visits scheduled for this day.'));}
 function collection(){if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${data.sites.map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`;
  if(page==='Maintenance')return header(page,'Preventive work by property and next due date.',manager()?button('New plan','plan-form','','primary'):'')+panel('Maintenance plans',[...data.plans].sort((a,b)=>a.due.localeCompare(b.due)).map(p=>record('plan-detail',p.id,p.title,`${site(p.site)} · Every ${p.interval} days · Due ${dateText(p.due)}`,p.active?'Active':'Paused','Maintenance')).join('')||empty('No maintenance plans yet.'))+(manager()?button('Generate due work orders','generate'):'');
- if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):'')+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
+ if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):button('My statement','statement',data.me.id))+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
  return header('People','Client, technician, and manager access.','<div class="actions">'+button('Assign client email','assign-client','','primary')+button('Add person','account-form')+'</div>')+panel('Directory',data.people.map(p=>record('account-form',p.id,p.name,p.email+' · '+p.role,p.active?(p.role==='Client'?(p.verified?'Email verified':'Awaiting verification'):'Active'):'Disabled','People')).join(''));}
-function render(){if(!data)return login();const nav=['Overview','Work orders','Schedule','Properties',...(data.me.role==='Technician'?[]:['Maintenance','Billing']),...(manager()?['People']:[])];if(!nav.includes(page))page='Overview';
- app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span>${button('Refresh','refresh','','subtle')}</div>${page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;}
+function agingBucket(due,asOf){
+ const days=(Date.parse(asOf)-Date.parse(due))/86400000;
+ return days<=0?'Current':days<=30?'1–30 days':days<=60?'31–60 days':days<=90?'61–90 days':'91+ days';
+}
+function reports(){
+ const today=centralDay(),start=shift(today,-29),invoices=data.bills.filter(b=>b.type==='Invoice'),open=invoices.filter(b=>amountOpen(b)>0);
+ const payments=invoices.flatMap(b=>b.payments.map(p=>({...p,bill:b}))).filter(p=>{
+   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(p.at));return day>=start&&day<=today;
+ }).sort((a,b)=>b.at.localeCompare(a.at));
+ const aging=['Current','1–30 days','31–60 days','61–90 days','91+ days'].map(label=>{
+   const group=open.filter(b=>agingBucket(b.due,today)===label);
+   return record('aging-detail',label,label,money(group.reduce((n,b)=>n+amountOpen(b),0)),group.length+' invoices','Billing');
+ }).join('');
+ const clients=data.people.filter(p=>p.role==='Client').map(p=>{
+   const bills=open.filter(b=>b.client===p.id),balance=bills.reduce((n,b)=>n+amountOpen(b),0);
+   const jobs=data.jobs.filter(j=>j.client===p.id&&!['Complete','Cancelled'].includes(j.status)).length;
+   return {p,balance,jobs};
+ }).sort((a,b)=>b.balance-a.balance||a.p.name.localeCompare(b.p.name));
+ return header('Business reports','Receivables, payment history, and client statements.')+
+ '<div class="cols"><div>'+panel('Accounts receivable aging',aging)+
+ panel('Collections · last 30 days','<h3>'+money(payments.reduce((n,p)=>n+p.cents,0))+'</h3>'+ (payments.map(p=>record('bill-detail',p.bill.id,money(p.cents)+' · '+person(p.bill.client),docsLabel(p.bill)+' · '+p.reference,'','Billing')).join('')||empty('No recorded payments in this period.')))+'</div><div>'+
+ panel('Client portfolio',clients.map(({p,balance,jobs})=>record('statement',p.id,p.name,jobs+' open work orders',money(balance),'People')).join('')||empty('No clients have been added.'))+'</div></div>';
+}
+function statement(id){
+ if(!manager()&&!(client()&&id===data.me.id))return;
+ const bills=data.bills.filter(b=>b.client===id&&b.type==='Invoice').sort((a,b)=>a.due.localeCompare(b.due));
+ const sites=data.sites.filter(s=>s.client===id);
+ const rows=bills.map(b=>'<tr><td>'+e(docsLabel(b))+'</td><td>'+e(dateText(b.due))+'</td><td>'+money(b.total)+'</td><td>'+money(amountOpen(b))+'</td></tr>').join('');
+ dialog('Account statement', '<p class="facts">'+e(person(id))+'<br>As of '+e(centralDay())+'</p><h3>Balance '+money(bills.reduce((n,b)=>n+amountOpen(b),0))+'</h3><table class="billtable"><thead><tr><th>Invoice</th><th>Due</th><th>Total</th><th>Balance</th></tr></thead><tbody>'+rows+'</tbody></table><h3>Service properties</h3>'+sites.map(s=>'<p>'+e(s.name)+' · '+e(s.address)+'</p>').join('')+'<div class="actions">'+button('Print / Save PDF','print')+'</div>');
+}
+
+function managerDesk(){
+ const now=centralDay(),end=shift(now,6);
+ const open=data.jobs.filter(j=>!['Complete','Cancelled'].includes(j.status));
+ const invoices=data.bills.filter(b=>b.type==='Invoice'&&amountOpen(b)>0);
+ const duePlans=data.plans.filter(p=>p.active&&p.due<=end).sort((a,b)=>a.due.localeCompare(b.due));
+ const section=(name,rows,blank)=>panel(name+' ('+rows.length+')',rows.join('')||empty(blank));
+ const visits=data.jobs.filter(j=>j.status!=='Cancelled'&&j.day>=now&&j.day<=end);
+ const team=data.people.filter(p=>p.role==='Technician'&&p.active).map(p=>{
+   const assigned=visits.filter(j=>j.tech===p.id);
+   return record('tech-week',p.id,p.name,assigned.length+' visits · '+(assigned.reduce((n,j)=>n+j.duration,0)/60).toFixed(1)+' booked hours','','Schedule');
+ });
+ const shortcuts=[['New work order','new-job'],['Assign client email','assign-client'],['Add technician or manager','account-form'],['Add property','site-form'],['Create maintenance plan','plan-form'],['New estimate or invoice','bill-form']];
+ return header('Manager desk','Dispatch, crew workload, and billing follow-up.')+
+ panel('Quick actions','<div class="actions">'+shortcuts.map(([label,act])=>button(label,act)).join('')+'</div>')+
+ '<div class="cols"><div>'+
+ section('Needs dispatch',open.filter(j=>!j.tech||!j.day).map(j=>jobRow(j)),'Every open order has a scheduled technician.')+
+ section('Urgent work',open.filter(j=>j.priority==='Urgent').map(j=>jobRow(j)),'No urgent open orders.')+
+ section('Waiting on parts',open.filter(j=>j.status==='Waiting on parts').map(j=>jobRow(j)),'No orders waiting on parts.')+
+ section('Crew · next 7 days',team,'No active technicians.')+'</div><div>'+
+ section('Overdue invoices',invoices.filter(b=>b.due<now).sort((a,b)=>a.due.localeCompare(b.due)).map(b=>record('bill-detail',b.id,docsLabel(b)+' · '+money(amountOpen(b))+' remaining',person(b.client)+' · Due '+dateText(b.due),'Overdue','Billing')),'No overdue balances.')+
+ section('Estimates awaiting approval',data.bills.filter(b=>b.type==='Estimate'&&!b.decision).map(billRow),'No estimates awaiting a decision.')+
+ section('Maintenance due through '+dateText(end),duePlans.map(p=>record('plan-detail',p.id,p.title,site(p.site)+' · Due '+dateText(p.due),p.due<now?'Overdue':'Due','Maintenance')),'No maintenance due in this period.')+
+ section('Clients awaiting verification',data.people.filter(p=>p.role==='Client'&&p.active&&!p.verified).map(p=>record('account-form',p.id,p.name,p.email,'Pending','People')),'All active client emails are verified.')+'</div></div>';
+}
+
+let crewFilter='',priorityFilter='';
+function dispatchBoard(){
+ const active=data.jobs.filter(j=>!['Complete','Cancelled'].includes(j.status));
+ const filtered=active.filter(j=>(!crewFilter||j.tech===crewFilter)&&(!priorityFilter||j.priority===priorityFilter));
+ const crew=data.people.filter(p=>p.active&&p.role==='Technician');
+ const lane=(title,items)=>panel(title+' ('+items.length+')',items.map(j=>'<div>'+jobRow(j)+button(j.day?'Reschedule':'Assign visit','dispatch',j.id,'subtle')+'</div>').join('')||empty('No matching orders.'));
+ return header('Dispatch board','Filter active work and assign visits.',button('New work order','new-job','','primary'))+
+ '<section class="panel"><div class="two"><label>Technician<select id="crew-filter">'+options([['','All technicians'],...crew.map(p=>[p.id,p.name])],crewFilter)+'</select></label><label>Priority<select id="priority-filter">'+options([['','All priorities'],...data.priorities],priorityFilter)+'</select></label></div></section><div class="panegrid">'+
+ lane('Awaiting dispatch',filtered.filter(j=>!j.tech||!j.day))+
+ lane('Scheduled',filtered.filter(j=>j.tech&&j.day&&j.status==='Scheduled').sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start)))+
+ lane('In progress',filtered.filter(j=>j.tech&&j.day&&j.status!=='Scheduled'))+'</div>'+
+ panel('Crew workload · next 7 days',crew.map(p=>{const jobs=active.filter(j=>j.tech===p.id&&j.day>=centralDay()&&j.day<=shift(centralDay(),6));return record('tech-week',p.id,p.name,jobs.length+' visits · '+(jobs.reduce((sum,j)=>sum+j.duration,0)/60).toFixed(1)+' booked hours','','Schedule');}).join('')||empty('No active technicians.'));
+}
+document.addEventListener('change',event=>{
+ if(event.target.id==='crew-filter'||event.target.id==='priority-filter'){
+   if(event.target.id==='crew-filter')crewFilter=event.target.value;else priorityFilter=event.target.value;
+   render();
+ }
+});
+
+function render(){if(!data)return login();const nav=['Overview','Work orders','Schedule','Properties',...(data.me.role==='Technician'?[]:['Maintenance','Billing']),...(manager()?['Manager desk','Dispatch board','Business reports','People']:[])];if(!nav.includes(page))page='Overview';
+ app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span>${button('Refresh','refresh','','subtle')}</div>${page==='Dispatch board'?dispatchBoard():page==='Business reports'?reports():page==='Manager desk'?managerDesk():page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;}
 function dialog(title,body){modal.innerHTML=`<div class="dialogbody"><div class="printtitle">Fox Heat &amp; Air</div>${button('Close','close','','close')}<h2>${e(title)}</h2>${body}<p id="dialogerror" class="error" role="alert"></p></div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function form(action,r,contents,label='Save changes'){return `<form data-form="${action}" data-id="${e(r?.id)}" data-version="${e(r?.version)}">${contents}<p class="error" role="alert"></p><div class="actions"><button class="primary" type="submit">${e(label)}</button></div></form>`;}
 const rowsOptions=rows=>rows.map(r=>[r.id,r.name]);
@@ -90,6 +166,14 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  case 'today':day=centralDay();render();return;
  case 'week':day=shift(day,Number(id));render();return;
  case 'day':day=id;render();return;
+ case 'statement':return statement(id);
+ case 'aging-detail':if(manager())return dialog(id+' · Receivables',data.bills.filter(b=>b.type==='Invoice'&&amountOpen(b)>0&&agingBucket(b.due,centralDay())===id).map(b=>record('bill-detail',b.id,docsLabel(b)+' · '+money(amountOpen(b)),person(b.client)+' · Due '+dateText(b.due),'','Billing')).join('')||empty('No outstanding invoices in this group.'));return;
+ case 'tech-week':{
+   if(!manager())return;
+   const start=centralDay(),end=shift(start,6);
+   const visits=data.jobs.filter(j=>j.tech===id&&j.day>=start&&j.day<=end&&j.status!=='Cancelled').sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+   return dialog(person(id)+' · Next 7 days',visits.map(j=>record('job-detail',j.id,dateText(j.day)+' · '+timeText(j.start),j.title+' · '+site(j.site),j.status,'Schedule')).join('')||empty('No scheduled visits.'));
+ }
  case 'profile':dialog('Account',`<p>${e(data.me.name)} · ${e(data.me.email)}</p>`+form('password',null,field('Current password','oldPassword','','password')+field('New password','password','','password',true,'minlength="12" maxlength="128"'),'Change password')+button('Sign out','logout'));return;
  case 'logout':await api('logout',{});modal.close();data=null;page='Overview';login();return;
  case 'new-job':return newJob();case 'job-detail':return jobDetail(j);case 'dispatch':case 'progress':case 'edit-job':return jobForm(a,j);
