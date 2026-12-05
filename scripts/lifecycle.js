@@ -50,7 +50,7 @@ async function main(){
   await doAs(B.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'},403);
   await doAs(A.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'});
   const docs=(await doAs(manager,'convert',{id:estimate.id,version:2,due:'2028-05-30'})).data.bills;
-  const invoice=docs.find(b=>b.estimateId===estimate.id);assert.equal(invoice.total,24600);
+  const invoice=docs.find(b=>b.estimateId===estimate.id);assert.equal(invoice.total,24600);assert.equal(invoice.termsEdition,'OK-HVAC-2026-12-05');
   await doAs(manager,'payment',{id:invoice.id,version:1,cents:11600,reference:'QA partial'});
   await doAs(manager,'payment',{id:invoice.id,version:1,cents:11600,reference:'Retry'},409);
   await doAs(manager,'payment',{id:invoice.id,version:2,cents:13000,reference:'QA balance'});

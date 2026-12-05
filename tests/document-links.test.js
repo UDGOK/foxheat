@@ -13,3 +13,16 @@ test('document routing accepts only known local types and safe record identifier
  for(const hash of ['#doc/invoice/../../abc','#doc/pay/x','#doc/invoice/a?x=y','#doc//x','#doc/invoice/%2F','https://evil.invalid/'])assert.equal(doc.parse(hash),null);
  assert.equal(doc.link('unknown','123'),'');assert.equal(doc.view('invoice','a"b'),null);
 });
+
+test('invoice terms follow the issued edition and preserve earlier invoices',()=>{
+ const terms=require('../portal/public/invoice-terms');
+ const {add}=require('../lib/domain'),rows=[];
+ const fresh=add(rows,'bill',{type:'Invoice'}),estimate=add(rows,'bill',{type:'Estimate'});
+ assert.equal(fresh.termsEdition,terms.edition);
+ assert.ok(terms.html(fresh).includes('Oklahoma customer rights'));
+ assert.equal(terms.html(estimate),'');
+ assert.equal(terms.html({type:'Invoice',created:'2026-12-04T18:00:00Z',due:'2027-01-01'}),'');
+ assert.equal(terms.html({type:'Invoice'}),'');
+ assert.equal(terms.html({type:'Invoice',created:fresh.created,termsEdition:'unknown'}),'');
+ assert.ok(terms.applies({type:'Invoice',created:'2027-01-01T00:00:00Z'}));
+});

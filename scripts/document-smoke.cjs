@@ -13,9 +13,9 @@ async function main(){
    for(const [key,mail] of [[customer,email],[alt,other]])rows.push({kind:'account',id:key,role:'Client',name:'QA Client',email:mail,active:true,version:1,sessionVersion:1,passwordHash:hashed,emailVerifiedAt:new Date().toISOString()});
    rows.push({id:site,kind:'site',client:customer,name:'QA house',address:'Example service address'},
      {id:job,kind:'job',title:'QA cooling visit',site,client:customer,number:1042,status:'Requested',priority:'Routine',history:[]},
-     ...[[invoice,'Invoice'],[estimate,'Estimate']].map(([key,type])=>({id:key,kind:'bill',type,job,client:customer,number:1042,lines:[{description:'Service visit',qty:1,cents:33500}],subtotal:33500,taxCents:0,total:33500,payments:type==='Invoice'?[{cents:7500,at:'2027-06-15',reference:'QA credit'}]:[],due:'2027-06-30',link:type==='Invoice'?'https://square.link/u/qa-example':''})),
+     ...[[invoice,'Invoice'],[estimate,'Estimate']].map(([key,type])=>({id:key,kind:'bill',type,job,client:customer,...(type==='Invoice'?{termsEdition:'OK-HVAC-2026-12-05'}:{}),number:1042,lines:[{description:'Service visit',qty:1,cents:33500}],subtotal:33500,taxCents:0,total:33500,payments:type==='Invoice'?[{cents:7500,at:'2027-06-15',reference:'QA credit'}]:[],due:'2027-06-30',link:type==='Invoice'?'https://square.link/u/qa-example':''})),
      {id:plan,kind:'plan',client:customer,site,title:'QA seasonal tune-up',category:'Heating & air',interval:90,due:'2027-04-01',active:true,details:'Inspect equipment.'},
-     {id:longInvoice,kind:'bill',type:'Invoice',job,client:customer,number:1043,lines:Array.from({length:90},(_,i)=>({description:'Inspection item '+(i+1),qty:1,cents:100})),subtotal:9000,taxCents:0,total:9000,payments:[{cents:9000,reference:'QA',at:'2027-01-01'}],due:'2027-04-01'},
+     {id:longInvoice,kind:'bill',type:'Invoice',created:'2027-01-01T00:00:00Z',job,client:customer,number:1043,lines:Array.from({length:90},(_,i)=>({description:'Inspection item '+(i+1),qty:1,cents:100})),subtotal:9000,taxCents:0,total:9000,payments:[{cents:9000,reference:'QA',at:'2027-01-01'}],due:'2027-04-01'},
      {id:quote,kind:'offer',site,job,client:customer,choices:['Good','Better','Best'].map((tier,i)=>({tier,cents:10000*(i+1),item:'Repair option'})),apr:0,months:12},
      {id:agreement,kind:'agreement',site,job,client:customer,name:'QA agreement',active:true,nextVisit:'2027-04-01',nextBill:'2027-03-01',renew:'2027-12-31',amount:2400,billMonths:1,visitMonths:6,start:'09:00',duration:60});
  });store.db.close();
@@ -42,7 +42,10 @@ async function main(){
      await download.saveAs(target);assert.match(download.suggestedFilename(),/^Fox-.+\.pdf$/);
      const pdfText=execFileSync('pdftotext',[target,'-'],{encoding:'utf8'});
      assert.ok(pdfText.includes(title)&&pdfText.includes('QA Client'),kind+' download has the document text');
+     assert.equal(pdfText.includes('Oklahoma service terms and conditions'),kind==='invoice');
+     assert.equal(await page.locator('.invoice-terms').count(),kind==='invoice'?1:0);
      if(kind==='invoice'){
+       assert.ok(pdfText.includes('Parts and workmanship')&&pdfText.includes('Oklahoma customer rights'));
        assert.match(pdfText,/260\.00/);
        const emailReady=page.waitForEvent('download');
        await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true}));
@@ -63,6 +66,8 @@ async function main(){
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','150','-png',target,path.join(tmp,'export')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'export.png'))),want);
        await page.pdf({path:path.join(tmp,'invoice.pdf'),preferCSSPageSize:true,printBackground:true});
+       const printText=execFileSync('pdftotext',[path.join(tmp,'invoice.pdf'),'-'],{encoding:'utf8'});
+       assert.ok(printText.includes('Oklahoma service terms and conditions')&&printText.includes('Oklahoma customer rights'));
        execFileSync('pdftoppm',['-f','1','-l','1','-singlefile','-r','130','-png',path.join(tmp,'invoice.pdf'),path.join(tmp,'paper')]);
        assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);
      }
@@ -74,7 +79,10 @@ async function main(){
    const pages=Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo',[longPath],{encoding:'utf8'}))[1]);
    assert.ok(pages>=3);const contents=execFileSync('pdftotext',[longPath,'-'],{encoding:'utf8'});
    for(let i=1;i<=90;i++)assert.ok(contents.includes('Inspection item '+i));
-   execFileSync('pdftoppm',['-f',String(pages),'-l',String(pages),'-singlefile','-r','150','-png',longPath,path.join(tmp,'long-last')]);
+   assert.ok(contents.includes('Oklahoma customer rights'));
+   const qrPage=contents.split('\f').findIndex(p=>p.includes('Scan for document details'))+1;
+   assert.ok(qrPage>=pages-1);
+   execFileSync('pdftoppm',['-f',String(qrPage),'-l',String(qrPage),'-singlefile','-r','150','-png',longPath,path.join(tmp,'long-last')]);
    assert.equal(scan(fs.readFileSync(path.join(tmp,'long-last.png'))),'https://www.okheatair.com/desk.html#doc/invoice/'+longInvoice);
    await page.goto(origin+'/desk.html');await page.locator('.client-standard .client-summary').waitFor();
    assert.match(await page.locator('.client-summary').innerText(),/260\.00/);

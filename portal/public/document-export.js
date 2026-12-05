@@ -121,6 +121,15 @@ window.FoxExport=(()=>{
       page.drawRectangle({x:M+(c+4)*unit,y:H-y-(r+5)*unit,width:(end-c)*unit+.025,height:unit+.025,color:rgb(0,0,0)});c=end-1;}
     await put(root.querySelector('.qr b').textContent,M+90,y+18,12,bold);
     await put('www.okheatair.com  |  (918) 807-3829',M+90,y+39,10,regular,muted);
+    const terms=root.querySelector('.invoice-terms');
+    if(terms){
+      const clauses=[...terms.querySelectorAll('p')].map(p=>p.textContent);
+      y+=size+12;
+      const height=32+clauses.reduce((n,s)=>n+wrap(s,regular,10,available).length*14+4,0);
+      await room(height);rule(y);y+=7;
+      await paragraph(terms.querySelector('h2').textContent,13,bold);
+      for(const clause of clauses){await paragraph(clause,10);y+=4;}
+    }
     const pages=doc.getPages();for(const [i,p] of pages.entries()){page=p;rule(H-34);await put('Fox Heat & Air  /  '+tag,M,H-29,8,regular,muted);await put((i+1)+' / '+pages.length,W-M-35,H-29,8,regular,muted);}
     return doc.save();
   }

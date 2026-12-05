@@ -6,3 +6,8 @@ main{background:white;max-width:816px;min-height:950px;margin:0 auto 35px;paddin
 @page{size:letter;margin:.44in .46in}@media print{:root,body{background:white;color:#132f39}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}nav{display:none!important}main{box-shadow:none;margin:0;max-width:none;min-height:0;padding:22px 10px 0;font-size:10pt}main::before{height:6px}.meta{margin:20px 0}h1{font-size:35pt}h2{break-after:avoid;margin-top:15px}.document-end{margin-top:18px}.qr svg{width:1.16in;height:1.16in}.watermark{width:42%;right:5%;top:63px}thead{display:table-header-group}tr{break-inside:avoid}.mast{break-after:avoid}.ref{font-size:9pt}.total{padding:10px 15px}.brand-foot{font-size:9pt}.brand strong{font-size:16pt}}
 #export-status:not(:empty){flex-basis:100%;font-size:13px}
 nav button:disabled{opacity:.55}
+
+.invoice-terms{margin-top:24px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink)}
+.invoice-terms h2{margin:0 0 8px;font-size:16px}
+.invoice-terms p{font-size:13px;line-height:1.45;margin:6px 0}
+@media print{.invoice-terms{break-inside:avoid}.invoice-terms p{font-size:9.5pt}}
