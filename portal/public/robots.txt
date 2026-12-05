@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /desk.html
+Disallow: /field-desk.html
+Disallow: /calendar-callback.html
+Sitemap: https://www.okheatair.com/sitemap.xml

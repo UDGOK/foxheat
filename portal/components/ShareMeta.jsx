@@ -5,7 +5,7 @@ const origin='https://www.okheatair.com';
 export default function ShareMeta({title,description}){
   const {asPath}=useRouter();
   const path=asPath.split(/[?#]/)[0],alt='The copper and mint Fox Heat & Air fox winks above the Glenpool, Oklahoma wordmark.';
-  return <Head>
+  return <Head><link rel="canonical" href={origin+path}/>
     <meta property="og:type" content="website"/><meta property="og:site_name" content="Fox Heat & Air"/>
     <meta property="og:title" content={title}/><meta property="og:description" content={description}/>
     <meta property="og:url" content={origin+path}/>

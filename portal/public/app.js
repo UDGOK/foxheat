@@ -134,8 +134,17 @@ document.addEventListener('change',event=>{
  }
 });
 
+function loadFieldAlerts(){
+ const box=document.getElementById('field-alerts');
+ if(!box)return;
+ api('field',{operation:'alerts'}).then(({low,renewal})=>{
+   if(!box.isConnected)return;
+   if(low)box.insertAdjacentHTML('beforeend','<a href="/field-desk.html#Inventory">'+Number(low)+' low-stock locations</a> ');
+   if(renewal)box.insertAdjacentHTML('beforeend','<a href="/field-desk.html#Agreements">'+Number(renewal)+' agreement renewals due</a>');
+ }).catch(()=>{});
+}
 function render(){if(!data)return login();const nav=['Overview','Work orders','Schedule','Properties',...(data.me.role==='Technician'?[]:['Maintenance','Billing']),...(manager()?['Manager desk','Dispatch board','Business reports','People']:[])];if(!nav.includes(page))page='Overview';
- app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span>${button('Refresh','refresh','','subtle')}</div>${page==='Dispatch board'?dispatchBoard():page==='Business reports'?reports():page==='Manager desk'?managerDesk():page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;}
+ app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span><a href="/field-desk.html">Field operations ↗</a>${button('Refresh','refresh','','subtle')}</div>${manager()&&['Manager desk','Overview'].includes(page)?'<div class="actions" id="field-alerts" aria-live="polite"></div>':''}${page==='Dispatch board'?dispatchBoard():page==='Business reports'?reports():page==='Manager desk'?managerDesk():page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;loadFieldAlerts();}
 function dialog(title,body){modal.innerHTML=`<div class="dialogbody"><div class="printtitle">Fox Heat &amp; Air</div>${button('Close','close','','close')}<h2>${e(title)}</h2>${body}<p id="dialogerror" class="error" role="alert"></p></div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function form(action,r,contents,label='Save changes'){return `<form data-form="${action}" data-id="${e(r?.id)}" data-version="${e(r?.version)}">${contents}<p class="error" role="alert"></p><div class="actions"><button class="primary" type="submit">${e(label)}</button></div></form>`;}
 const rowsOptions=rows=>rows.map(r=>[r.id,r.name]);
@@ -265,6 +274,7 @@ document.addEventListener('input',ev=>{if(ev.target.id==='jobsearch'){search=ev.
 document.addEventListener('change',ev=>{if(ev.target.id==='jobfilter'){filter=ev.target.value==='All statuses'?'':ev.target.value;document.querySelector('#joblist').innerHTML=jobList();}if(ev.target.id==='pickday'&&ev.target.value){day=ev.target.value;render();}});
 function openWorkspace(){if(ownerEntry&&manager())page='Work orders';
  const params=new URLSearchParams(location.search);
+ if(params.get('field')==='1'){location.replace('/field-desk.html');return;}
  if(params.has('calendar')&&manager()){page='Schedule';render();calendarDialog().catch(err=>toast(err.message));return;}
  if(params.has('workOrder')){const job=data.jobs.find(j=>j.id===params.get('workOrder'));render();if(job)jobDetail(job);else toast('Work order unavailable.');return;}
  render();const intent=new URLSearchParams(location.search).get('service');if(['heating','cooling','maintenance','plumbing','electrical','inspection','duct-cleaning'].includes(intent)){history.replaceState(null,'',location.pathname);newJob(intent);}}

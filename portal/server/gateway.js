@@ -1,9 +1,9 @@
-const routes={contact:'POST',login:'POST',activate:'POST',verify:'POST',resend:'POST',logout:'POST',workspace:'GET',command:'POST'};
+const routes={field:'POST',contact:'POST',login:'POST',activate:'POST',verify:'POST',resend:'POST',logout:'POST',workspace:'GET',command:'POST'};
 function scheduleSync(req,status){
-  if(status!==200 || req.query.action!=='command' || !process.env.GOOGLE_CALENDAR_CLIENT_ID) return;
+  if(status!==200 || !['command','field'].includes(req.query.action) || !process.env.GOOGLE_CALENDAR_CLIENT_ID) return;
   try {
     const payload=typeof req.body==='string'?JSON.parse(req.body):req.body;
-    if(!['dispatch','progress','site','account'].includes(payload?.action))return;
+    if(!['dispatch','progress','site','account','route-apply','agreement','renew'].includes(payload?.action||payload?.operation))return;
     require('@vercel/functions').waitUntil(require('./calendar-store').drain().catch(()=>console.error('Calendar sync deferred')));
   } catch {console.error('Calendar sync deferred');}
 }

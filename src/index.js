@@ -7,5 +7,6 @@ module.exports = {
       if(!await users.exists())await users.createFirstAdmin({email,firstname:'Fox',lastname:'CMS administrator',password:process.env.FOX_CMS_INITIAL_PASSWORD});
     }
     await require('../lib/service').initialize(strapi);
+    await require('../lib/seo-defaults').seed(strapi);
   }
 };

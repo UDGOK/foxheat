@@ -4,11 +4,12 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack && node verify-release.js",
+    "build": "node prepare-scanner.js && next build --webpack && node verify-release.js",
     "start": "next start"
   },
   "dependencies": {
     "@vercel/functions": "^3.0.0",
+    "@zxing/browser": "0.1.5",
     "knex": "^3.1.0",
     "pg": "^8.16.3",
     "three": "0.160.0",
