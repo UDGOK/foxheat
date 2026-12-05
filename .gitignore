@@ -1,0 +1,10 @@
+node_modules/
+.env
+.tmp/
+.cache/
+build/
+dist/
+.strapi/
+public/uploads/*
+*.log
+
