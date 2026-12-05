@@ -23,3 +23,10 @@
 .service-links a:hover{color:#226958}.service-links b{font:22px Arial}.wind-site .inspect-toggle{margin-top:8px}
 #equipment-study .service-stage{height:min(70svh,700px)}.wind-site :focus-visible{outline:3px solid #ed9e60;outline-offset:4px}
 @media(max-width:700px){.wind-site .fox-nav{padding:12px 6vw;gap:9px}.wind-hero{grid-template-columns:1fr;padding:18px 6vw 20px;min-height:0}.wind-copy{padding:14px 0 0}.wind-site .wind-copy h1{font-size:clamp(47px,11.8vw,70px);margin:14px 0}.wind-copy>p{font-size:15px;line-height:1.5;margin:12px 0}.wind-actions{gap:12px;margin-top:16px}.atmosphere{height:clamp(255px,40svh,390px)}.wind-controls{bottom:0;right:0}.wind-controls button{font-size:12px;padding:8px 12px}.wind-index,.wind-site .details,.wind-site .voices{padding:35px 6vw}.service-links{grid-template-columns:1fr}.service-links a{padding:16px 0}.wind-site .fox-footer{padding:28px 6vw}}
+.wind-hero[class]{background:#081411}
+.element-study{overflow:hidden}
+.element-study .element-stage,.element-study .material-plate{position:absolute;inset:0}
+.element-study .element-stage{mask-image:radial-gradient(ellipse 74% 76%,#000 50%,transparent 91%);transition:transform .7s ease}
+.element-study .material-plate{background-position:center;background-repeat:no-repeat;background-size:auto 110%}
+.element-study.close-up .element-stage{transform:scale(1.24)}
+@media(prefers-reduced-motion:reduce){.element-study .element-stage{transition:none}}
