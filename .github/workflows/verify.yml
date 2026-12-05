@@ -36,6 +36,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: node scripts/setup.js ci@example.test > /dev/null
       - run: npm run build
+      - name: Verify Google Calendar synchronization with isolated PostgreSQL and a simulated provider
+        run: |
+          PGPASSWORD="$DATABASE_PASSWORD" createdb -h "$DATABASE_HOST" -U "$DATABASE_USERNAME" fox_calendar_ci
+          DATABASE_URL=postgres://fox_ci:ci_disposable_password@localhost:5432/fox_calendar_ci node tests/calendar-db.cjs
       - name: Verify the live Strapi API
         run: |
           export FOX_TEST_INBOX="$RUNNER_TEMP/fox-test-inbox.json"

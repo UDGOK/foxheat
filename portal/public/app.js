@@ -51,7 +51,7 @@ function overview(){
 }
 function jobs(){return header('Work orders','',data.me.role!=='Technician'?button(client()?'Request service':'New work order','new-job','','primary'):'')+`<div class="panel"><div class="filters"><input id="jobsearch" type="search" aria-label="Search work orders" placeholder="Search work orders or properties" value="${e(search)}"><select id="jobfilter" aria-label="Filter by status">${options(['All statuses',...data.statuses],filter||'All statuses')}</select></div><div id="joblist">${jobList()}</div></div>`;}
 function jobList(){const matches=[...data.jobs].reverse().filter(j=>(!filter||j.status===filter)&&[j.title,code(j),site(j.site),j.category,j.priority].join(' ').toLowerCase().includes(search.toLowerCase()));return (matches.slice(0,jobLimit).map(j=>jobRow(j)).join('')||empty('No matching work orders.'))+(matches.length>jobLimit?button('Show more orders','more-jobs'):'');}
-function schedule(){const mon=shift(day,-((new Date(day+'T12:00Z').getUTCDay()+6)%7)),visits=data.jobs.filter(j=>j.day===day&&j.status!=='Cancelled').sort((a,b)=>a.start.localeCompare(b.start));return header('Schedule','Visit times are in Central Time.',data.me.role!=='Technician'?button('Request service','new-job','','primary'):'')+`<div class="panel"><div class="datebar">${button('Previous week','week','-7')}${button('Today','today')}${button('Next week','week','7')}<label>Go to date<input type="date" id="pickday" value="${day}"></label></div><div class="week">${Array.from({length:7},(_,i)=>{const d=shift(mon,i);return `<button class="${d===day?'active':''}" data-act="day" data-id="${d}"><small>${dateText(d,{weekday:'short'})}</small><strong>${Number(d.slice(-2))}</strong></button>`;}).join('')}</div></div>`+panel(dateText(day,{weekday:'long',month:'long',day:'numeric'}),visits.map(j=>jobRow(j,true)).join('')||empty('No visits scheduled for this day.'));}
+function schedule(){const mon=shift(day,-((new Date(day+'T12:00Z').getUTCDay()+6)%7)),visits=data.jobs.filter(j=>j.day===day&&j.status!=='Cancelled').sort((a,b)=>a.start.localeCompare(b.start));return header('Schedule','Visit times are in Central Time.','<div class="actions">'+(manager()?button('Google Calendar','google-calendar'):'')+(data.me.role!=='Technician'?button('Request service','new-job','','primary'):'')+'</div>')+`<div class="panel"><div class="datebar">${button('Previous week','week','-7')}${button('Today','today')}${button('Next week','week','7')}<label>Go to date<input type="date" id="pickday" value="${day}"></label></div><div class="week">${Array.from({length:7},(_,i)=>{const d=shift(mon,i);return `<button class="${d===day?'active':''}" data-act="day" data-id="${d}"><small>${dateText(d,{weekday:'short'})}</small><strong>${Number(d.slice(-2))}</strong></button>`;}).join('')}</div></div>`+panel(dateText(day,{weekday:'long',month:'long',day:'numeric'}),visits.map(j=>jobRow(j,true)).join('')||empty('No visits scheduled for this day.'));}
 function collection(){if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${data.sites.map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`;
  if(page==='Maintenance')return header(page,'Preventive work by property and next due date.',manager()?button('New plan','plan-form','','primary'):'')+panel('Maintenance plans',[...data.plans].sort((a,b)=>a.due.localeCompare(b.due)).map(p=>record('plan-detail',p.id,p.title,`${site(p.site)} · Every ${p.interval} days · Due ${dateText(p.due)}`,p.active?'Active':'Paused','Maintenance')).join('')||empty('No maintenance plans yet.'))+(manager()?button('Generate due work orders','generate'):'');
  if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):button('My statement','statement',data.me.id))+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
@@ -98,7 +98,7 @@ function managerDesk(){
    const assigned=visits.filter(j=>j.tech===p.id);
    return record('tech-week',p.id,p.name,assigned.length+' visits · '+(assigned.reduce((n,j)=>n+j.duration,0)/60).toFixed(1)+' booked hours','','Schedule');
  });
- const shortcuts=[['New work order','new-job'],['Assign client email','assign-client'],['Add technician or manager','account-form'],['Add property','site-form'],['Create maintenance plan','plan-form'],['New estimate or invoice','bill-form']];
+ const shortcuts=[['Google Calendar','google-calendar'],['New work order','new-job'],['Assign client email','assign-client'],['Add technician or manager','account-form'],['Add property','site-form'],['Create maintenance plan','plan-form'],['New estimate or invoice','bill-form']];
  return header('Manager desk','Dispatch, crew workload, and billing follow-up.')+
  panel('Quick actions','<div class="actions">'+shortcuts.map(([label,act])=>button(label,act)).join('')+'</div>')+
  '<div class="cols"><div>'+
@@ -188,11 +188,30 @@ function line(l={description:'',qty:1,cents:0}){return `<div class="line">${fiel
 function billForm(b,jobId){if(!data.jobs.length)return dialog('New billing document',`<p>Create a work order first.</p>${button('New work order','new-job')}`);
  dialog(b?'Edit '+b.type.toLowerCase():'New billing document',form('bill',b,(b?`<p>${e(docsLabel(b))}</p>`:select('Work order','job',data.jobs.map(j=>[j.id,code(j)+' · '+j.title]),jobId)+select('Document','type',['Invoice','Estimate']))+field('Due / valid through','due',b?.due||shift(centralDay(),30),'date')+`<div id="lines">${(b?.lines||[undefined]).map(l=>line(l)).join('')}</div>`+button('Add line item','add-line')+field('Tax amount ($)','tax',(b?.taxCents||0)/100,'number',true,'min="0" step=".01"')+field('Stripe or Square payment link (invoice only)','link',b?.link,'url',false),'Save document'));}
 function billDetail(b){const job=data.jobs.find(j=>j.id===b.job);dialog(docsLabel(b),`${pill(billState(b))}<p class="facts">${e(person(b.client))}<br>${e(job?.title)} · ${e(site(job?.site))}<br>${e(data.sites.find(s=>s.id===job?.site)?.address)}<br>Due ${e(dateText(b.due,{month:'long',day:'numeric',year:'numeric'}))}</p><table class="billtable"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>${b.lines.map(l=>`<tr><td>${e(l.description)}</td><td>${l.qty}</td><td>${money(l.cents)}</td><td>${money(l.qty*l.cents)}</td></tr>`).join('')}</tbody></table><p class="facts">Subtotal ${money(b.subtotal)}<br>Tax ${money(b.taxCents)}<br><strong>Total ${money(b.total)}</strong>${b.type==='Invoice'?`<br>Balance ${money(amountOpen(b))}`:''}</p>${b.payments.map(p=>`<p>${e(p.reference)} · ${money(p.cents)} · ${e(new Date(p.at).toLocaleDateString())}</p>`).join('')}<div class="actions">${button('Print / Save PDF','print')}${manager()&&b.type==='Estimate'&&b.decision==='Approved'&&!b.invoiceId?button('Convert to invoice','convert',b.id,'primary'):''}${b.invoiceId?button('View invoice','bill-detail',b.invoiceId):''}${b.estimateId?button('View estimate','bill-detail',b.estimateId):''}${manager()&&!b.decision&&!b.payments.length?button('Edit','bill-form',b.id):''}${manager()&&b.type==='Invoice'&&amountOpen(b)>0?button('Record payment','payment',b.id):''}${client()&&b.type==='Estimate'&&!b.decision?button('Approve estimate','approve',b.id,'primary')+button('Decline estimate','decline',b.id):''}${b.link&&amountOpen(b)>0?`<a class="button primary" href="${e(b.link)}" target="_blank" rel="noopener noreferrer">Pay invoice</a>`:''}</div>`);}
+async function calendarDialog(){
+ const state=await api('calendar/status');
+ const title=state.connected?'Fox Dispatch is connected':'Connect Fox Dispatch';
+ const info=state.connected?'Scheduled visits sync to the owner’s Google Calendar. Edit appointments in Fox.':'Connect the owner’s Google account to create a Fox Dispatch calendar for scheduled visits.';
+ let controls='';
+ if(state.canManage && state.configured){
+   controls=button(state.connected?'Reconnect Google account':'Connect Google Calendar','calendar-connect','','primary');
+   if(state.connected)controls+=button('Sync now','calendar-sync')+button('Disconnect','calendar-disconnect');
+ }
+ const note=!state.configured?'Google setup is pending in Vercel.':!state.canManage?'The designated calendar owner manages this connection.':'';
+ dialog('Google Calendar','<h3>'+title+'</h3><p>'+info+'</p><p>'+e(note)+'</p>'+
+   (state.last_sync?'<p>Last checked '+e(new Date(state.last_sync).toLocaleString())+'</p>':'')+
+   (state.issue?'<p role="status">'+e(state.issue)+'</p>':'')+'<div class="actions">'+controls+'</div>');
+}
 async function submitCommand(action,p){data=await api('command',{action,data:p});modal.close();render();toast('Saved');}
 async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.find(x=>x.id===id),s=data?.sites.find(x=>x.id===id),p=data?.plans.find(x=>x.id===id);
  switch(a){
  case 'page':page=id;search='';filter='';if(id==='Schedule')day=centralDay();modal.close();render();return;
  case 'refresh':data=await api('workspace');render();toast('Up to date');return;
+ case 'google-calendar':return calendarDialog();
+ case 'calendar-connect':{const link=await api('calendar/start',{});location.assign(link.url);return;}
+ case 'calendar-sync':await api('calendar/sync',{});return calendarDialog();
+ case 'calendar-disconnect':return dialog('Disconnect Google Calendar?','<p>Existing events stay in Google Calendar. Future schedule changes will stop syncing.</p>'+button('Disconnect calendar','calendar-confirm')+button('Keep connected','google-calendar'));
+ case 'calendar-confirm':await api('calendar/disconnect',{});return calendarDialog();
  case 'activation':return activateForm();
  case 'signin':return login();
  case 'resend':return verifyForm(await api('resend',{challenge:challenge.challenge}));
@@ -244,6 +263,10 @@ document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset.fo
  finally{pending=false;if(submit)submit.disabled=false;}});
 document.addEventListener('input',ev=>{if(ev.target.id==='jobsearch'){search=ev.target.value;jobLimit=40;document.querySelector('#joblist').innerHTML=jobList();}});
 document.addEventListener('change',ev=>{if(ev.target.id==='jobfilter'){filter=ev.target.value==='All statuses'?'':ev.target.value;document.querySelector('#joblist').innerHTML=jobList();}if(ev.target.id==='pickday'&&ev.target.value){day=ev.target.value;render();}});
-function openWorkspace(){if(ownerEntry&&manager())page='Work orders';render();const intent=new URLSearchParams(location.search).get('service');if(['heating','cooling','maintenance','plumbing','electrical','inspection','duct-cleaning'].includes(intent)){history.replaceState(null,'',location.pathname);newJob(intent);}}
+function openWorkspace(){if(ownerEntry&&manager())page='Work orders';
+ const params=new URLSearchParams(location.search);
+ if(params.has('calendar')&&manager()){page='Schedule';render();calendarDialog().catch(err=>toast(err.message));return;}
+ if(params.has('workOrder')){const job=data.jobs.find(j=>j.id===params.get('workOrder'));render();if(job)jobDetail(job);else toast('Work order unavailable.');return;}
+ render();const intent=new URLSearchParams(location.search).get('service');if(['heating','cooling','maintenance','plumbing','electrical','inspection','duct-cleaning'].includes(intent)){history.replaceState(null,'',location.pathname);newJob(intent);}}
 api('workspace').then(d=>{data=d;openWorkspace();}).catch(err=>login(err.status===401?'':err.message));
 })();
