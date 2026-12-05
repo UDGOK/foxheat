@@ -27,12 +27,12 @@ export default function Home() {
       <div className="room" />
       <section>
         <div className="eyebrow">GLENPOOL, OKLAHOMA · 30 YEARS OF EXPERIENCE</div>
-        <h1>Follow<br /> the <i>air.</i></h1>
+        <h1><span>Follow</span> <span>the <i>air.</i></span></h1>
         <p>Heating, cooling and cleaner air for the homes and buildings of Glenpool.</p>
         <a className="home-phone" href={phoneHref}>{phone} ↗</a>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
-      <span className="scroll-hint">Scroll into the airflow ↓</span>
+      <span className="scroll-hint">Scroll to follow the current ↓</span>
       <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
       <aside aria-label="Comfort dial">
         <div className="dial">

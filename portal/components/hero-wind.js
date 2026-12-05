@@ -22,7 +22,7 @@ export function heroWind(){
           float x=(s-.46)*7.8*span+.23*sin(theta);
           float cold=.58-1.08*s+.40*sin(s*6.2+wave);
           float warm=-1.02+2.28*s+.35*sin(s*5.7+wave);
-          float y=mix(cold,warm,heat)+.48*sin(theta)+.17*cos(s*10.-wave+layer*.18);
+          float y=.56+mix(cold,warm,heat)+.48*sin(theta)+.17*cos(s*10.-wave+layer*.18);
           float z=.98*cos(theta)+.75*sin(s*5.-wave)-.35;
           float edge=(uv.y-.5)*(.64+.66*sin(s*3.14));
           y+=edge*(.65+.4*sin(theta)); z+=edge*cos(theta)*1.1;
@@ -36,7 +36,7 @@ export function heroWind(){
           float veil=exp(-12.*pow(t-.5,2.))*smoothstep(0.,.18,st.y)*smoothstep(0.,.18,1.-st.y);
           float fibers=.5+.5*cos(t*162.+1.4*sin(st.x*17.-clock*.61));
           float pulse=.58+.42*sin(st.x*18.-clock*1.6+layer*.72);
-          float glow=veil*(.047+.18*pow(fibers,10.))*(.45+.55*pulse);
+          float glow=veil*(.029+.11*pow(fibers,10.))*(.45+.55*pulse);
           glow*=smoothstep(0.,.14,st.x)*smoothstep(0.,.18,1.-st.x)*fade;
           vec3 cool=mix(vec3(.18,.83,.79),vec3(.88,1.,.99),fibers*.7);
           vec3 warm=mix(vec3(1.,.32,.11),vec3(1.,.88,.6),fibers*.7);

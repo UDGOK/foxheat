@@ -47,3 +47,14 @@ html{scroll-behavior:smooth}.tour{position:relative;isolation:isolate;background
 .tour .opening .room,.tour:not(.flight-ready) .opening .room{background:linear-gradient(90deg,#0a1918f2 0%,#10201cc9 29%,#0c24264d 70%),linear-gradient(0deg,#071a19bd,transparent 60%),url('/comfort-room.webp') center/cover}
 .tour.warm .opening .room{filter:sepia(.25) saturate(1.13)}
 @media(max-width:650px){.tour .opening .room,.tour:not(.flight-ready) .opening .room{background-position:62% center}.flight-ready .opening .scroll-hint{bottom:145px}}
+
+/* The neighborhood is the backdrop; the type sits on its own quiet edge. */
+.tour.flight-ready .opening .room{background:radial-gradient(ellipse at 77% 52%,#304940 0%,#192c28 38%,#0c1918 76%)}
+.tour.flight-ready.warm .opening .room{background:radial-gradient(ellipse at 77% 52%,#533a29,#282925 38%,#101d1b 76%);filter:none}
+.tour .opening section{max-width:51vw}.tour .opening h1{font:600 clamp(84px,9vw,158px)/.86 Arial,sans-serif;letter-spacing:-.085em;margin:24px 0}.tour .opening h1 span{display:block}.tour .opening h1 i{color:#9de8cf;font-style:normal}.tour.warm .opening h1 i{color:#ffb581}
+.opening section p{font-size:clamp(16px,1.3vw,21px);max-width:30ch}
+@media(prefers-reduced-motion:no-preference){
+.tour .opening h1 span{animation:fox-line-enter .85s cubic-bezier(.17,.74,.19,1) both}.tour .opening h1 span+span{animation-delay:.12s}
+@keyframes fox-line-enter{from{opacity:0;transform:translateY(.25em);clip-path:inset(0 0 95% 0)}to{opacity:1;transform:translateY(0);clip-path:inset(-10% 0 -12% 0)}}
+}
+@media(max-width:650px){.tour .opening section{max-width:100%;padding-top:104px}.tour .opening h1{white-space:normal;font-size:clamp(48px,13.2vw,78px);margin:15px 0}.tour .opening h1 span{display:inline-block}.tour .opening h1 i:before{content:none}.opening section p{font-size:14px;max-width:30ch}.flight-ready .opening .scroll-hint{bottom:141px}}

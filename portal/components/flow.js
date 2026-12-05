@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { neighborhood } from './neighborhood';
 import { heroWind } from './hero-wind';
 import { studioReflection } from './air-handler';
 import { photographicStage } from './cinematography';
@@ -16,6 +17,7 @@ export function createFlow(canvas, isHeating, inspection) {
   renderer.setClearColor(0x000000,0);renderer.autoClear=false;
   scene.environment=reflection.texture;
   const wind=heroWind();scene.add(wind.group);
+  const district=neighborhood();scene.add(district.town);
   scene.fog=new T.FogExp2(0x13201f,.051);
   const camera=new T.PerspectiveCamera(42,1,.1,90);
   const sky=new T.HemisphereLight(0xe9fff9,0x65736e,2.4);
@@ -66,6 +68,7 @@ export function createFlow(canvas, isHeating, inspection) {
     const {travel:p,reveal,station}=storyboard(raw,reduced.matches,camera,rim);
     travel(p,time,width,canvas.clientHeight,reduced.matches,0,raw);
     wind.update(time,isHeating(),camera.aspect,raw,reduced.matches);
+    district.update(time,raw,camera.aspect,width<=650,isHeating(),drift,reduced.matches);
     canvas.dataset.chapter=String(Math.round(p));
     canvas.dataset.cameraZ=camera.position.z.toFixed(2);
     const hot=station===2||(station===0&&isHeating());
