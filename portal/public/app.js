@@ -55,8 +55,33 @@ function collection(){if(page==='Properties')return header(page,'',manager()?but
  if(page==='Maintenance')return header(page,'Preventive work by property and next due date.',manager()?button('New plan','plan-form','','primary'):'')+panel('Maintenance plans',[...data.plans].sort((a,b)=>a.due.localeCompare(b.due)).map(p=>record('plan-detail',p.id,p.title,`${site(p.site)} · Every ${p.interval} days · Due ${dateText(p.due)}`,p.active?'Active':'Paused','Maintenance')).join('')||empty('No maintenance plans yet.'))+(manager()?button('Generate due work orders','generate'):'');
  if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):'')+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
  return header('People','Client, technician, and manager access.','<div class="actions">'+button('Assign client email','assign-client','','primary')+button('Add person','account-form')+'</div>')+panel('Directory',data.people.map(p=>record('account-form',p.id,p.name,p.email+' · '+p.role,p.active?(p.role==='Client'?(p.verified?'Email verified':'Awaiting verification'):'Active'):'Disabled','People')).join(''));}
-function render(){if(!data)return login();const nav=['Overview','Work orders','Schedule','Properties',...(data.me.role==='Technician'?[]:['Maintenance','Billing']),...(manager()?['People']:[])];if(!nav.includes(page))page='Overview';
- app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span>${button('Refresh','refresh','','subtle')}</div>${page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;}
+function managerDesk(){
+ const now=centralDay(),end=shift(now,6);
+ const open=data.jobs.filter(j=>!['Complete','Cancelled'].includes(j.status));
+ const invoices=data.bills.filter(b=>b.type==='Invoice'&&amountOpen(b)>0);
+ const duePlans=data.plans.filter(p=>p.active&&p.due<=end).sort((a,b)=>a.due.localeCompare(b.due));
+ const section=(name,rows,blank)=>panel(name+' ('+rows.length+')',rows.join('')||empty(blank));
+ const visits=data.jobs.filter(j=>j.status!=='Cancelled'&&j.day>=now&&j.day<=end);
+ const team=data.people.filter(p=>p.role==='Technician'&&p.active).map(p=>{
+   const assigned=visits.filter(j=>j.tech===p.id);
+   return record('tech-week',p.id,p.name,assigned.length+' visits · '+(assigned.reduce((n,j)=>n+j.duration,0)/60).toFixed(1)+' booked hours','','Schedule');
+ });
+ const shortcuts=[['New work order','new-job'],['Assign client email','assign-client'],['Add technician or manager','account-form'],['Add property','site-form'],['Create maintenance plan','plan-form'],['New estimate or invoice','bill-form']];
+ return header('Manager desk','Dispatch, crew workload, and billing follow-up.')+
+ panel('Quick actions','<div class="actions">'+shortcuts.map(([label,act])=>button(label,act)).join('')+'</div>')+
+ '<div class="cols"><div>'+
+ section('Needs dispatch',open.filter(j=>!j.tech||!j.day).map(j=>jobRow(j)),'Every open order has a scheduled technician.')+
+ section('Urgent work',open.filter(j=>j.priority==='Urgent').map(j=>jobRow(j)),'No urgent open orders.')+
+ section('Waiting on parts',open.filter(j=>j.status==='Waiting on parts').map(j=>jobRow(j)),'No orders waiting on parts.')+
+ section('Crew · next 7 days',team,'No active technicians.')+'</div><div>'+
+ section('Overdue invoices',invoices.filter(b=>b.due<now).sort((a,b)=>a.due.localeCompare(b.due)).map(b=>record('bill-detail',b.id,docsLabel(b)+' · '+money(amountOpen(b))+' remaining',person(b.client)+' · Due '+dateText(b.due),'Overdue','Billing')),'No overdue balances.')+
+ section('Estimates awaiting approval',data.bills.filter(b=>b.type==='Estimate'&&!b.decision).map(billRow),'No estimates awaiting a decision.')+
+ section('Maintenance due through '+dateText(end),duePlans.map(p=>record('plan-detail',p.id,p.title,site(p.site)+' · Due '+dateText(p.due),p.due<now?'Overdue':'Due','Maintenance')),'No maintenance due in this period.')+
+ section('Clients awaiting verification',data.people.filter(p=>p.role==='Client'&&p.active&&!p.verified).map(p=>record('account-form',p.id,p.name,p.email,'Pending','People')),'All active client emails are verified.')+'</div></div>';
+}
+
+function render(){if(!data)return login();const nav=['Overview','Work orders','Schedule','Properties',...(data.me.role==='Technician'?[]:['Maintenance','Billing']),...(manager()?['Manager desk','People']:[])];if(!nav.includes(page))page='Overview';
+ app.innerHTML=`<div class="shell"><aside class="rail">${brand()}<nav class="nav" aria-label="Workspace">${nav.map(n=>`<button class="${n===page?'active':''}" ${n===page?'aria-current="page"':''} data-act="page" data-id="${n}">${icon(n)}${e(n)}</button>`).join('')}</nav><button class="user" data-act="profile" aria-label="Account settings"><span class="avatar">${e(data.me.name[0])}</span><span class="uname">${e(data.me.name)}<small>${e(data.me.role)}</small></span></button></aside><main id="content" class="main"><div class="bar"><span>Fox Heat &amp; Air / ${e(page)}</span>${button('Refresh','refresh','','subtle')}</div>${page==='Manager desk'?managerDesk():page==='Overview'?overview():page==='Work orders'?jobs():page==='Schedule'?schedule():collection()}</main></div>`;}
 function dialog(title,body){modal.innerHTML=`<div class="dialogbody"><div class="printtitle">Fox Heat &amp; Air</div>${button('Close','close','','close')}<h2>${e(title)}</h2>${body}<p id="dialogerror" class="error" role="alert"></p></div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function form(action,r,contents,label='Save changes'){return `<form data-form="${action}" data-id="${e(r?.id)}" data-version="${e(r?.version)}">${contents}<p class="error" role="alert"></p><div class="actions"><button class="primary" type="submit">${e(label)}</button></div></form>`;}
 const rowsOptions=rows=>rows.map(r=>[r.id,r.name]);
@@ -90,6 +115,12 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  case 'today':day=centralDay();render();return;
  case 'week':day=shift(day,Number(id));render();return;
  case 'day':day=id;render();return;
+ case 'tech-week':{
+   if(!manager())return;
+   const start=centralDay(),end=shift(start,6);
+   const visits=data.jobs.filter(j=>j.tech===id&&j.day>=start&&j.day<=end&&j.status!=='Cancelled').sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+   return dialog(person(id)+' · Next 7 days',visits.map(j=>record('job-detail',j.id,dateText(j.day)+' · '+timeText(j.start),j.title+' · '+site(j.site),j.status,'Schedule')).join('')||empty('No scheduled visits.'));
+ }
  case 'profile':dialog('Account',`<p>${e(data.me.name)} · ${e(data.me.email)}</p>`+form('password',null,field('Current password','oldPassword','','password')+field('New password','password','','password',true,'minlength="12" maxlength="128"'),'Change password')+button('Sign out','logout'));return;
  case 'logout':await api('logout',{});modal.close();data=null;page='Overview';login();return;
  case 'new-job':return newJob();case 'job-detail':return jobDetail(j);case 'dispatch':case 'progress':case 'edit-job':return jobForm(a,j);
