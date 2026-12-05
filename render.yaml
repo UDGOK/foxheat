@@ -26,7 +26,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: FOX_SESSION_SECRET
-        sync: false
+        generateValue: true
       - key: FOX_CMS_ADMIN_EMAIL
         sync: false
       - key: FOX_NEON_AUTH_URL
