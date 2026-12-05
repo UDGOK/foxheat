@@ -75,3 +75,22 @@ jobs:
           for i in {1..20}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
           NODE_PATH="$RUNNER_TEMP/fox-ui/node_modules" node scripts/mobile-smoke.js
           NODE_PATH="$RUNNER_TEMP/fox-ui/node_modules" node scripts/public-check.js
+  mail-delivery:
+    if: contains(github.event.head_commit.message, '[mail-qa]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FOX_NEON_AUTH_URL: https://ep-little-cake-bdwrojd7.neonauth.c-8.us-east-2.aws.neon.tech/foxheat/auth
+      FOX_PORTAL_ORIGIN: https://foxheat.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify real email delivery and activation in an isolated workspace
+        run: |
+          node scripts/setup.js mail-qa@example.test > /dev/null
+          npm run local > /tmp/fox-mail-qa.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          node scripts/mail-delivery.js

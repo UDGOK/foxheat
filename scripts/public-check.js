@@ -9,7 +9,8 @@ async function main(){
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const r=await page.goto(origin);assert.equal(r.status(),200);
       await page.getByRole('heading',{name:'Welcome back'}).waitFor();
-      assert.ok(await page.locator('.herofox').evaluate(im=>im.complete&&im.naturalWidth>0));
+      await page.locator('.herofox').evaluate(im=>im.decode());
+      assert.ok(await page.locator('.herofox').evaluate(im=>im.naturalWidth>0));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.getByRole('button',{name:'Activate client account'}).click();
       await page.getByLabel('Assigned email').waitFor();
