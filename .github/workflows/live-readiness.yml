@@ -1,0 +1,36 @@
+name: Fox production readiness
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Verify Fox service desk"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  production:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fox-live" playwright@1.56.1 lighthouse@12.8.2 --no-fund --no-audit
+          "$RUNNER_TEMP/fox-live/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Verify search metadata, links, phone and desktop journeys
+        env:
+          NODE_PATH: ${{ runner.temp }}/fox-live/node_modules
+        run: node scripts/live-readiness.cjs
+      - name: Measure mobile performance and accessibility
+        if: success() || failure()
+        run: |
+          for route in home contact; do
+            url=https://www.okheatair.com/
+            if [ "$route" = contact ]; then url="${url}contact"; fi
+            "$RUNNER_TEMP/fox-live/node_modules/.bin/lighthouse" "$url" --quiet --only-categories=performance,accessibility,seo --chrome-flags="--headless --no-sandbox" --output=json --output-path="/tmp/fox-$route.json"
+            node -e 'const r=require(process.argv[1]); console.log(r.finalDisplayedUrl,Object.fromEntries(Object.entries(r.categories).map(([k,v])=>[k,v.score])), "LCP",r.audits["largest-contentful-paint"].displayValue,"CLS",r.audits["cumulative-layout-shift"].displayValue,"TBT",r.audits["total-blocking-time"].displayValue); for(const a of Object.values(r.audits))if(a.score!==null && a.score<1 && ["binary","metricSavings"].includes(a.scoreDisplayMode))console.log(a.id,a.displayValue||"",JSON.stringify(a.details?.items?.map(i=>i.node?.selector||i.url).filter(Boolean)||[]).slice(0,700));' "/tmp/fox-$route.json"
+          done

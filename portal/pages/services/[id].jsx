@@ -5,7 +5,7 @@ import {WindHero} from '../../components/WindPage';
 export async function getServerSideProps({params,res}){
  const base=catalog.find(c=>c.id===params.id);
  const {services}=await require('../../server/directory')();
- const profile=services.find(s=>s.slug===params.id)||services.find(s=>s.category===params.id);
+ const profile=services.find(s=>s.slug===params.id);
  const source=base||catalog.find(c=>c.id===profile?.category);
  if(!source)return {notFound:true};
  res.setHeader('Cache-Control','s-maxage=300, stale-while-revalidate=3600');

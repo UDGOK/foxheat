@@ -66,8 +66,8 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p.xy*1.86,p.z*.6+.18,1.);
   gl_PointSize=dpr*(1.+2.6*a);
 }`;
-export function elementWorld(canvas,read,ready){
-  const render=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'low-power'});
+export function elementWorld(canvas,read,ready,context){
+  const render=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false,powerPreference:'low-power'});
   render.setClearColor(0x07100e,1);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,1,.1,14);
   camera.position.z=3.05;
