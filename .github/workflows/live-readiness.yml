@@ -1,16 +1,16 @@
 name: Fox production readiness
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Verify Fox service desk"]
-    types: [completed]
+  push:
     branches: [main]
+concurrency:
+  group: fox-production-readiness
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   production:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +21,15 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/fox-live" playwright@1.56.1 lighthouse@12.8.2 --no-fund --no-audit
           "$RUNNER_TEMP/fox-live/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Wait for the released revision on the custom domain
+        run: |
+          for attempt in {1..36}; do
+            page="$(curl -fsS --max-time 12 "https://www.okheatair.com/?qa=$GITHUB_SHA" || true)"
+            if grep -Fq "name=\"fox-release\" content=\"$GITHUB_SHA\"" <<< "$page"; then exit 0; fi
+            sleep 5
+          done
+          echo "The production domain has not served this release." >&2
+          exit 1
       - name: Verify search metadata, links, phone and desktop journeys
         env:
           NODE_PATH: ${{ runner.temp }}/fox-live/node_modules
