@@ -19,7 +19,7 @@ async function start() {
   process.chdir(path.join(__dirname,'..'));if(fs.existsSync('.env'))process.loadEnvFile('.env');
   fs.mkdirSync('.tmp',{recursive:true});const service=createService(sqliteStore('.tmp/local.sqlite'),process.env);await service.init();
   await service.maintenance();setInterval(()=>service.maintenance().catch(console.error),900000).unref();
-  const assets={'/':'index.html','/app.js':'app.js','/app.css':'app.css','/fox-mark.webp':'fox-mark.webp','/app.webmanifest':'app.webmanifest','/icon.png':'icon.png'};
+  const assets={'/':'desk.html','/desk.html':'desk.html','/app.js':'app.js','/app.css':'app.css','/fox-mark.webp':'fox-mark.webp','/app.webmanifest':'app.webmanifest','/icon.png':'icon.png'};
   const types={html:'text/html',js:'application/javascript',css:'text/css',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp'};
   const server=http.createServer(async(req,res)=>{
     try{const route=req.url.split('?')[0];

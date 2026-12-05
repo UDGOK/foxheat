@@ -6,7 +6,7 @@ module.exports=async(req,res)=>{
   if(req.headers['x-fox-portal']!=='service-desk')return res.status(403).json({error:'Open the Fox service portal.'});
   if(!process.env.STRAPI_URL){
     try{
-      const service=await require('../server/runtime')();
+      const service=await require('./runtime')();
       const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
       const result=await service.handle(action,{body,cookie:req.headers.cookie,intent:req.headers['x-fox-portal'],ip:req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'proxy'});
       if(result.cookie)res.setHeader('Set-Cookie',result.cookie);

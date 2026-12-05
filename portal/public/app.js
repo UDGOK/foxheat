@@ -136,8 +136,8 @@ function render(){if(!data)return login();const nav=['Overview','Work orders','S
 function dialog(title,body){modal.innerHTML=`<div class="dialogbody"><div class="printtitle">Fox Heat &amp; Air</div>${button('Close','close','','close')}<h2>${e(title)}</h2>${body}<p id="dialogerror" class="error" role="alert"></p></div>`;if(!modal.open)modal.showModal();modal.scrollTop=0;}
 function form(action,r,contents,label='Save changes'){return `<form data-form="${action}" data-id="${e(r?.id)}" data-version="${e(r?.version)}">${contents}<p class="error" role="alert"></p><div class="actions"><button class="primary" type="submit">${e(label)}</button></div></form>`;}
 const rowsOptions=rows=>rows.map(r=>[r.id,r.name]);
-function newJob(){if(!data.sites.length)return dialog('Request service',`<p>Add a service property before requesting work.</p>${manager()?button('Add property','site-form'):''}`);
- dialog('Request service',form('job',null,select('Property','site',rowsOptions(data.sites))+field('Work order title','title')+`<div class="two">${select('Service','category',data.categories)}${select('Priority','priority',data.priorities)}</div>`+field('Preferred visit date','preferred','','date',false)+area('Problem or scope of work','details'),'Submit request'));}
+function newJob(intent=''){if(!data.sites.length)return dialog('Request service',`<p>Add a service property before requesting work.</p>${manager()?button('Add property','site-form'):''}`);
+ dialog('Request service',form('job',null,select('Property','site',rowsOptions(data.sites))+field('Work order title','title',({heating:'Heating service',cooling:'Cooling service',maintenance:'Building maintenance'})[intent]||'')+`<div class="two">${select('Service','category',data.categories,intent==='maintenance'?'Building maintenance':'Heating & air')}${select('Priority','priority',data.priorities)}</div>`+field('Preferred visit date','preferred','','date',false)+area('Problem or scope of work','details'),'Submit request'));}
 let trip=null;
 function haltTrip(){if(trip){navigator.geolocation.clearWatch(trip.watch);clearTimeout(trip.timer);trip=null;}}
 function tripText(j){
@@ -229,12 +229,13 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||pending)return;pending=true;try{await act(el.dataset.act,el.dataset.id,el);}catch(err){const box=modal.open?modal.querySelector('#dialogerror'):null;if(box)box.textContent=err.message;else toast(err.message);}finally{pending=false;}});
 document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset.form)return;ev.preventDefault();if(pending)return;pending=true;const submit=f.querySelector('[type=submit]');if(submit)submit.disabled=true;
  const fd=new FormData(f),p=Object.fromEntries(fd);if(f.dataset.id){p.id=f.dataset.id;p.version=Number(f.dataset.version);}if('active'in p)p.active=p.active==='true';const action=f.dataset.form;
- try{if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;render();}}else{
+ try{if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
  if(action==='bill'){p.lines=fd.getAll('description').map((description,i)=>({description,qty:Number(fd.getAll('qty')[i]),cents:Math.round(Number(fd.getAll('dollars')[i])*100)}));p.taxCents=Math.round(Number(p.tax)*100);}
  if(action==='payment')p.cents=Math.round(Number(p.amount)*100);await submitCommand(action,p);}
  }catch(err){const box=f.querySelector('.error');if(box)box.textContent=err.message;if(err.status===409){data=await api('workspace');render();}}
  finally{pending=false;if(submit)submit.disabled=false;}});
 document.addEventListener('input',ev=>{if(ev.target.id==='jobsearch'){search=ev.target.value;jobLimit=40;document.querySelector('#joblist').innerHTML=jobList();}});
 document.addEventListener('change',ev=>{if(ev.target.id==='jobfilter'){filter=ev.target.value==='All statuses'?'':ev.target.value;document.querySelector('#joblist').innerHTML=jobList();}if(ev.target.id==='pickday'&&ev.target.value){day=ev.target.value;render();}});
-api('workspace').then(d=>{data=d;render();}).catch(err=>login(err.status===401?'':err.message));
+function openWorkspace(){render();const intent=new URLSearchParams(location.search).get('service');if(['heating','cooling','maintenance'].includes(intent)){history.replaceState(null,'',location.pathname);newJob(intent);}}
+api('workspace').then(d=>{data=d;openWorkspace();}).catch(err=>login(err.status===401?'':err.message));
 })();

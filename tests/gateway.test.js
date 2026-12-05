@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const gateway=require('../portal/api/gateway');
+const gateway=require('../portal/server/gateway');
 test('Vercel forwards an allowed portal request and propagates a private session',async t=>{
   const url=process.env.STRAPI_URL;
   t.after(()=>{if(url===undefined)delete process.env.STRAPI_URL;else process.env.STRAPI_URL=url;});
