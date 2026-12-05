@@ -8,6 +8,12 @@ async function main(){
       const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const r=await page.goto(origin);assert.equal(r.status(),200);
+      await page.getByRole('heading',{name:/Follow.*air/i}).waitFor();
+      for (const mode of ['Heating','Cooling']) {
+        await page.getByRole('button',{name:mode,exact:true}).click();
+        assert.equal(await page.getByRole('link',{name:/Schedule service/}).getAttribute('href'),'/desk.html?service='+mode.toLowerCase());
+      }
+      await page.getByRole('link',{name:/Client login/}).click();
       await page.getByRole('heading',{name:'Welcome back'}).waitFor();
       await page.locator('.herofox').evaluate(im=>im.decode());
       assert.ok(await page.locator('.herofox').evaluate(im=>im.naturalWidth>0));
