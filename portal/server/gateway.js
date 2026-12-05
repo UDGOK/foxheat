@@ -48,6 +48,15 @@ module.exports=async(req,res)=>{
     if(!reply.headers.get('content-type')?.includes('application/json'))return res.status(502).json({error:'Fox is still connecting to its service backend. Please retry shortly.'});
     const cookie=reply.headers.get('set-cookie');if(cookie)res.setHeader('Set-Cookie',cookie);
     const data=await reply.json();
+    if(action==='field'&&reply.status===400&&data.error==='Unknown field operation.'){
+      const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
+      if(body?.operation==='link-property-email'){
+        const actor=await require('./strapi-session').principal(req);
+        const service=await require('./runtime')();
+        const result=await service.fieldForVerifiedAccount(actor,body);
+        return res.status(result.status).json(result.body);
+      }
+    }
     scheduleSync(req,reply.status);
     return res.status(reply.status).json(data);
   }catch(err){if(err.status>=400&&err.status<500)return res.status(err.status).json({error:err.message});return res.status(502).json({error:'The service desk could not reach Strapi. Please try again.'});}

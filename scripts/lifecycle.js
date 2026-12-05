@@ -63,6 +63,16 @@ async function main(){
   assert.equal(current.jobs.filter(j=>j.occurrence?.startsWith(plan.id+'/')).length,1);
   const work=(operation,data,cookie=manager,expected=200)=>request('field',{operation,data:{requestId:crypto.randomUUID(),...data}},cookie,expected);
   await work('view',{},'',401);
+  const linked=await work('link-property-email',{mode:'new',email:A.email.toUpperCase(),expectedClient:A.id,name:'QA additional property '+tag,address:'QA additional address'});
+  assert.ok((await request('workspace',null,A.cookie)).data.sites.some(s=>s.id===linked.data.siteId));
+  assert.ok(!(await request('workspace',null,B.cookie)).data.sites.some(s=>s.id===linked.data.siteId));
+  const alternate=await work('link-property-email',{mode:'register',source:site.id,version:site.version,email:B.email,expectedClient:B.id});
+  assert.notEqual(alternate.data.siteId,site.id);
+  const bWorkspace=(await request('workspace',null,B.cookie)).data;
+  assert.ok(bWorkspace.sites.some(s=>s.id===alternate.data.siteId));
+  assert.ok(!bWorkspace.jobs.some(j=>j.site===site.id)&&!bWorkspace.bills.some(b=>b.job===job.id));
+  await work('link-property-email',{mode:'correct',source:site.id,version:site.version,email:B.email,confirmCorrection:true},manager,409);
+  await work('link-property-email',{mode:'new',email:A.email,name:'Forbidden',address:'QA address'},A.cookie,403);
   await work('equipment',{site:site.id,name:'QA rooftop',model:'QA-1',serial:tag,warranty:'Unknown'},T.cookie);
   const unit=(await work('view',{},A.cookie)).data.assets.find(x=>x.serial===tag);
   assert.ok(unit);assert.ok(!(await work('view',{},B.cookie)).data.assets.some(x=>x.id===unit.id));

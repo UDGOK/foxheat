@@ -62,7 +62,7 @@ function overview(){
 function jobs(){return header('Work orders','',data.me.role!=='Technician'?button(client()?'Request service':'New work order','new-job','','primary'):'')+`<div class="panel"><div class="filters"><input id="jobsearch" type="search" aria-label="Search work orders" placeholder="Search work orders or properties" value="${e(search)}"><select id="jobfilter" aria-label="Filter by status">${options(['All statuses',...data.statuses],filter||'All statuses')}</select></div><div id="joblist">${jobList()}</div></div>`;}
 function jobList(){const matches=[...data.jobs].reverse().filter(j=>(!filter||j.status===filter)&&[j.title,code(j),site(j.site),j.category,j.priority].join(' ').toLowerCase().includes(search.toLowerCase()));return (matches.slice(0,jobLimit).map(j=>jobRow(j)).join('')||empty('No matching work orders.'))+(matches.length>jobLimit?button('Show more orders','more-jobs'):'');}
 function schedule(){const mon=shift(day,-((new Date(day+'T12:00Z').getUTCDay()+6)%7)),visits=data.jobs.filter(j=>j.day===day&&j.status!=='Cancelled').sort((a,b)=>a.start.localeCompare(b.start));return header('Schedule','Visit times are in Central Time.','<div class="actions">'+(manager()?button('Google Calendar','google-calendar'):'')+(data.me.role!=='Technician'?button('Request service','new-job','','primary'):'')+'</div>')+`<div class="panel"><div class="datebar">${button('Previous week','week','-7')}${button('Today','today')}${button('Next week','week','7')}<label>Go to date<input type="date" id="pickday" value="${day}"></label></div><div class="week">${Array.from({length:7},(_,i)=>{const d=shift(mon,i);return `<button class="${d===day?'active':''}" data-act="day" data-id="${d}"><small>${dateText(d,{weekday:'short'})}</small><strong>${Number(d.slice(-2))}</strong></button>`;}).join('')}</div></div>`+panel(dateText(day,{weekday:'long',month:'long',day:'numeric'}),visits.map(j=>jobRow(j,true)).join('')||empty('No visits scheduled for this day.'));}
-function collection(){if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${data.sites.map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`;
+function collection(){if(page==='Properties')return header(page,'',manager()?button('Add property','site-form','','primary'):'')+`<div class="panegrid">${data.sites.map(s=>`<button class="card" data-act="site-detail" data-id="${e(s.id)}">${icon('Properties')}<h3>${e(s.name)}</h3><p>${e(s.address)}</p><div class="meta">${e(person(s.client))}${manager()?'<br>'+e(data.people.find(c=>c.id===s.client)?.email||''):''}</div></button>`).join('')||empty('No properties yet. A manager can add a property for a client.')}</div>`;
  if(page==='Maintenance')return header(page,'Preventive work by property and next due date.',manager()?button('New plan','plan-form','','primary'):'')+panel('Maintenance plans',[...data.plans].sort((a,b)=>a.due.localeCompare(b.due)).map(p=>record('plan-detail',p.id,p.title,`${site(p.site)} · Every ${p.interval} days · Due ${dateText(p.due)}`,p.active?'Active':'Paused','Maintenance')).join('')||empty('No maintenance plans yet.'))+(manager()?button('Generate due work orders','generate'):'');
  if(page==='Billing')return header('Billing','Estimates, invoices, and payment history.',manager()?button('New document','bill-form','','primary'):button('My statement','statement',data.me.id))+panel('Billing documents',[...data.bills].reverse().map(billRow).join('')||empty('No billing documents yet.'));
  return header('People','Client, technician, and manager access.','<div class="actions">'+button('Assign client email','assign-client','','primary')+button('Add person','account-form')+'</div>')+panel('Directory',data.people.map(p=>record('account-form',p.id,p.name,p.email+' · '+p.role,p.active?(p.role==='Client'?(p.verified?'Email verified':'Awaiting verification'):'Active'):'Disabled','People')).join(''));}
@@ -199,10 +199,56 @@ function jobForm(action,j){if(action==='dispatch'){const techs=data.people.filte
  if(action==='edit-job')return dialog('Edit work order',form('progress',j,field('Title','title',j.title)+select('Category','category',data.categories,j.category)+select('Priority','priority',data.priorities,j.priority)+area('Description','details',j.details)));
  const choices=manager()?data.statuses:client()?[j.status,...(['Requested','Scheduled'].includes(j.status)?['Cancelled']:[])]:[j.status,...(['Complete','Cancelled'].includes(j.status)?[]:['On site','Waiting on parts','Complete'])];
  dialog('Post progress update',form('progress',j,select('Status','status',[...new Set(choices)],j.status)+area('Update visible to the client','note'),'Post update'));}
-function propertyForm(s){const clients=data.people.filter(p=>p.role==='Client'&&(p.active||s?.client===p.id));if(!clients.length)return dialog('Add property',`<p>Create a client account first.</p>${button('Add client','account-form')}`);dialog(s?'Edit property':'Add property',form('site',s,(s?`<p>${e(person(s.client))}</p>`:select('Client','client',rowsOptions(clients)))+field('Property name','name',s?.name)+field('Service address','address',s?.address)+field('Destination latitude (optional)','latitude',s?.pin?.lat??'','number',false,'step="any" min="-90" max="90"')+field('Destination longitude (optional)','longitude',s?.pin?.lon??'','number',false,'step="any" min="-180" max="180"')+field('Site contact / phone','contact',s?.contact,'text',false)+area('Equipment register · unit, model, serial, location','equipment',s?.equipment)));}
-function propertyDetail(s){const jobs=data.jobs.filter(j=>j.site===s.id);dialog(s.name,`<p class="facts">${e(s.address)}<br>${e(s.contact)}</p><h3>Equipment register</h3><p class="pre">${e(s.equipment||'No equipment recorded.')}</p>${manager()?button('Edit property','site-form',s.id):''}<h3>Work history</h3>${jobs.map(j=>jobRow(j)).join('')||empty('No service history.')}`);}
+function customerPicker(initial=''){
+ const clients=data.people.filter(p=>p.role==='Client'&&p.active);
+ return '<label>Customer email<input required type="email" maxlength="180" name="email" list="property-emails" autocomplete="off" value="'+e(initial)+'"></label>'+
+   '<datalist id="property-emails">'+clients.map(c=>'<option value="'+e(c.email)+'">'+e(c.name)+'</option>').join('')+'</datalist>'+
+   '<p class="meta" data-email-match aria-live="polite"></p><div data-new-client hidden><label><input type="checkbox" name="createClient"> Create a client for this email</label>'+
+   field('Customer name / company','customerName','','text',false,'maxlength="180"')+'</div>';
+}
+function matchCustomer(f){
+ const email=f.elements.email.value.trim().toLowerCase();
+ const person=data.people.find(p=>p.email.toLowerCase()===email);
+ const fresh=f.querySelector('[data-new-client]'),status=f.querySelector('[data-email-match]');
+ fresh.hidden=!email||!!person;
+ if(fresh.hidden){f.elements.createClient.checked=false;f.elements.customerName.value='';}
+ f.elements.customerName.required=!fresh.hidden&&f.elements.createClient.checked;
+ status.textContent=!email?'Type or select a customer’s email.':person?(person.role==='Client'&&person.active?'Client: '+person.name:'This email belongs to a staff or disabled account.'):'New client. They can activate their portal with an emailed code.';
+}
+function propertyForm(s,customerEmail=''){
+ const details=field('Property name','name',s?.name)+field('Service address','address',s?.address)+field('Destination latitude (optional)','latitude',s?.pin?.lat??s?.pin?.latitude??'','number',false,'step="any" min="-90" max="90"')+field('Destination longitude (optional)','longitude',s?.pin?.lon??s?.pin?.longitude??'','number',false,'step="any" min="-180" max="180"')+field('Site contact / phone','contact',s?.contact,'text',false)+area('Equipment register · unit, model, serial, location','equipment',s?.equipment);
+ if(s)return dialog('Edit property',form('site',s,'<p>'+e(person(s.client))+'</p>'+details));
+ dialog('Add property',form('property-email',null,customerPicker(customerEmail)+details+'<input type="hidden" name="mode" value="new">','Save changes'));
+ matchCustomer(modal.querySelector('form'));
+}
+function linkProperty(s){
+ const current=data.people.find(p=>p.id===s.client);
+ dialog('Link customer email',form('property-email',s,'<p><strong>'+e(s.name)+'</strong><br>'+e(s.address)+'<br>Currently linked to '+e(current?.email||person(s.client))+'.</p>'+
+   customerPicker()+select('Assignment','mode',[['register','Link address to this customer'],['correct','Correct the existing customer assignment']])+
+   '<p class="meta" data-link-help>For another customer at this address, Fox creates a separate property record with its own work and billing history.</p>'+
+   '<label data-correction hidden><input type="checkbox" name="confirmCorrection"> Move this property, including its saved contact and equipment notes, to the selected customer and remove the previous customer’s access.</label>','Link property'));
+ matchCustomer(modal.querySelector('form'));
+}
+async function savePropertyEmail(f,p){
+ const email=p.email.trim().toLowerCase(),match=data.people.find(c=>c.email.toLowerCase()===email);
+ const payload={...p,email,createClient:f.elements.createClient.checked,expectedClient:match?.id||'',confirmCorrection:f.elements.confirmCorrection?.checked===true};
+ if(p.id)payload.source=p.id;
+ const signature=JSON.stringify(payload);
+ if(f.dataset.signature!==signature){f.dataset.signature=signature;f.dataset.request=crypto.randomUUID();}
+ const saved=await api('field',{operation:'link-property-email',data:{...payload,requestId:f.dataset.request}});
+ data=await api('workspace');page='Properties';modal.close();render();
+ const site=data.sites.find(x=>x.id===saved.siteId);if(site&&p.mode!=='new')propertyDetail(site);
+ toast('Property linked to '+email);
+}
+function propertyDetail(s){const jobs=data.jobs.filter(j=>j.site===s.id);dialog(s.name,`<p class="facts">${e(s.address)}<br>${e(s.contact)}</p><h3>Equipment register</h3><p class="pre">${e(s.equipment||'No equipment recorded.')}</p>${manager()?'<h3>Customer portal access</h3><p>'+e(person(s.client))+' · '+e(data.people.find(c=>c.id===s.client)?.email||'')+'</p><div class="actions">'+button('Link customer email','site-link',s.id)+button('Edit property','site-form',s.id)+'</div>':''}<h3>Work history</h3>${jobs.map(j=>jobRow(j)).join('')||empty('No service history.')}`);}
 function planForm(p){if(!data.sites.length)return dialog('New maintenance plan',`<p>Add a property first.</p>${button('Add property','site-form')}`);dialog(p?'Edit maintenance plan':'New maintenance plan',form('plan',p,(p?`<p>${e(site(p.site))}</p>`:select('Property','site',rowsOptions(data.sites)))+field('Task name','title',p?.title)+select('Service category','category',data.categories,p?.category||'Building maintenance')+`<div class="two">${field('Next due date','due',p?.due||centralDay(),'date')}${field('Repeat every (days)','interval',p?.interval||90,'number',true,'min="1" max="730"')}</div>`+area('Maintenance checklist','details',p?.details)+select('Plan status','active',[['true','Active'],['false','Paused']],String(p?.active??true))));}
-function accountForm(p,assign=false){dialog(p?'Edit person':assign?'Assign client email':'Add person',form('account',p,field('Full name / company','name',p?.name)+field('Email','email',p?.email,'email')+(p?`<p>${e(p.role)}</p>`:select('Access role','role',assign?['Client']:['Client','Technician','Manager']))+field(p?'Set new password (optional)':'Initial password','password','','password',false,'minlength="12" maxlength="128" autocomplete="new-password"')+(!p?'<p class="meta">For a client, leave the password empty so they can choose one after email verification. Staff require an initial password.</p>':'')+select('Account status','active',[['true','Active'],['false','Disabled']],String(p?.active??true))));}
+function linkedProperties(p){
+ if(p?.role!=='Client')return '';
+ const sites=data.sites.filter(s=>s.client===p.id);
+ return '<h3>Linked properties</h3>'+sites.map(s=>record('site-detail',s.id,s.name,s.address,'','Properties')).join('')+
+   (sites.length?'':'<p>No properties linked yet.</p>')+(p.active?button('Add property for this customer','customer-property',p.id):'');
+}
+function accountForm(p,assign=false){dialog(p?'Edit person':assign?'Assign client email':'Add person',form('account',p,field('Full name / company','name',p?.name)+field('Email','email',p?.email,'email')+(p?`<p>${e(p.role)}</p>`:select('Access role','role',assign?['Client']:['Client','Technician','Manager']))+field(p?'Set new password (optional)':'Initial password','password','','password',false,'minlength="12" maxlength="128" autocomplete="new-password"')+(!p?'<p class="meta">For a client, leave the password empty so they can choose one after email verification. Staff require an initial password.</p>':'')+select('Account status','active',[['true','Active'],['false','Disabled']],String(p?.active??true)))+linkedProperties(p));}
 function line(l={description:'',qty:1,cents:0}){return `<div class="line">${field('Description','description',l.description)}${field('Qty','qty',l.qty,'number',true,'min="1" max="10000"')}${field('Unit $','dollars',(l.cents/100).toFixed(2),'number',true,'min="0" step=".01"')}${button('×','remove-line')}</div>`;}
 function billForm(b,jobId){if(!data.jobs.length)return dialog('New billing document',`<p>Create a work order first.</p>${button('New work order','new-job')}`);
  dialog(b?'Edit '+b.type.toLowerCase():'New billing document',form('bill',b,(b?`<p>${e(docsLabel(b))}</p>`:select('Work order','job',data.jobs.map(j=>[j.id,code(j)+' · '+j.title]),jobId)+select('Document','type',['Invoice','Estimate']))+field('Due / valid through','due',b?.due||shift(centralDay(),30),'date')+`<div id="lines">${(b?.lines||[undefined]).map(l=>line(l)).join('')}</div>`+button('Add line item','add-line')+field('Tax amount ($)','tax',(b?.taxCents||0)/100,'number',true,'min="0" step=".01"')+field('Stripe or Square payment link (invoice only)','link',b?.link,'url',false),'Save document'));}
@@ -271,7 +317,7 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  }
  case 'review-inquiry':return submitCommand('review-inquiry',{id,version:data.inquiries.find(r=>r.id===id).version});
  case 'new-job':return newJob();case 'job-detail':return jobDetail(j);case 'dispatch':case 'progress':case 'edit-job':return jobForm(a,j);
- case 'site-form':return propertyForm(s);case 'site-detail':return propertyDetail(s);
+ case 'site-link':return linkProperty(s);case 'customer-property':return propertyForm(null,data.people.find(c=>c.id===id)?.email);case 'site-form':return propertyForm(s);case 'site-detail':return propertyDetail(s);
  case 'plan-form':return planForm(p);
  case 'plan-detail':return dialog(p.title,`<p class="facts">${e(site(p.site))}<br>Every ${p.interval} days · Next due ${e(p.due)}</p><p class="pre">${e(p.details)}</p>${FoxDocuments.link('plan',p.id)}${manager()?button('Edit plan','plan-form',id):''}`);
  case 'generate':return submitCommand('generate',{});
@@ -287,12 +333,20 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||pending)return;pending=true;try{await act(el.dataset.act,el.dataset.id,el);}catch(err){const box=modal.open?modal.querySelector('#dialogerror'):null;if(box)box.textContent=err.message;else toast(err.message);}finally{pending=false;}});
 document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset.form)return;ev.preventDefault();if(pending)return;pending=true;const submit=f.querySelector('[type=submit]');if(submit)submit.disabled=true;
  const fd=new FormData(f),p=Object.fromEntries(fd);if(f.dataset.id){p.id=f.dataset.id;p.version=Number(f.dataset.version);}if('active'in p)p.active=p.active==='true';const action=f.dataset.form;
- try{if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
+ try{if(action==='property-email'){await savePropertyEmail(f,p);return;}if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
  if(action==='bill'){p.lines=fd.getAll('description').map((description,i)=>({description,qty:Number(fd.getAll('qty')[i]),cents:Math.round(Number(fd.getAll('dollars')[i])*100)}));p.taxCents=Math.round(Number(p.tax)*100);}
  if(action==='payment')p.cents=Math.round(Number(p.amount)*100);await submitCommand(action,p);}
  }catch(err){const box=f.querySelector('.error');if(box)box.textContent=err.message;if(err.status===409){data=await api('workspace');render();}}
  finally{pending=false;if(submit)submit.disabled=false;}});
-document.addEventListener('input',ev=>{if(ev.target.id==='jobsearch'){search=ev.target.value;jobLimit=40;document.querySelector('#joblist').innerHTML=jobList();}});
+document.addEventListener('input',ev=>{
+ const form=ev.target.closest('form[data-form="property-email"]');
+ if(form&&['email','createClient'].includes(ev.target.name))matchCustomer(form);
+ if(form&&ev.target.name==='mode'){
+   const correction=ev.target.value==='correct',check=form.elements.confirmCorrection;
+   check.closest('label').hidden=!correction;check.checked=false;check.required=correction;
+   form.querySelector('[data-link-help]').textContent=correction?'Use this to fix an incorrect assignment on a property with no service history.':'For another customer at this address, Fox creates a separate property record with its own work and billing history.';
+ }
+ if(ev.target.id==='jobsearch'){search=ev.target.value;jobLimit=40;document.querySelector('#joblist').innerHTML=jobList();}});
 document.addEventListener('change',ev=>{if(ev.target.id==='jobfilter'){filter=ev.target.value==='All statuses'?'':ev.target.value;document.querySelector('#joblist').innerHTML=jobList();}if(ev.target.id==='pickday'&&ev.target.value){day=ev.target.value;render();}});
 function openWorkspace(){if(ownerEntry&&manager())page='Work orders';
  const documentRef=FoxDocuments.parse(location.hash);
