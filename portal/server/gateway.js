@@ -23,6 +23,23 @@ module.exports=async(req,res)=>{
     }catch(err){console.error('Service initialization failed:',err.name,err.code||'');return res.status(503).json({error:'The service desk is temporarily unavailable.'});}
   }
   try {
+    if(['field','contact'].includes(action)){
+      const session=require('./strapi-session');
+      if(!await session.supportsFieldTools()){
+        const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
+        let result;
+        if(action==='field'){
+          const actor=await session.principal(req);
+          const service=await require('./runtime')();
+          result=await service.fieldForVerifiedAccount(actor,body);
+        }else{
+          const service=await require('./runtime')();
+          result=await service.handle('contact',{body,intent:'service-desk',ip:req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'proxy'});
+        }
+        scheduleSync(req,result.status);
+        return res.status(result.status).json(result.body);
+      }
+    }
     const url=new URL('/api/fox/'+action,process.env.STRAPI_URL);
     if(url.protocol!=='https:')throw new Error('HTTPS origin required');
     const reply=await fetch(url,{method:req.method,redirect:'error',signal:AbortSignal.timeout(85000),
@@ -33,5 +50,5 @@ module.exports=async(req,res)=>{
     const data=await reply.json();
     scheduleSync(req,reply.status);
     return res.status(reply.status).json(data);
-  }catch{return res.status(502).json({error:'The service desk could not reach Strapi. Please try again.'});}
+  }catch(err){if(err.status>=400&&err.status<500)return res.status(err.status).json({error:err.message});return res.status(502).json({error:'The service desk could not reach Strapi. Please try again.'});}
 };
