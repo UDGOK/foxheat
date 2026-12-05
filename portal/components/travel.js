@@ -45,7 +45,7 @@ export function buildTravel(scene,models){
     const narrow=w<=650;
     // Fixed world placement lets the camera actually cross the fan and its casing.
     portal.position.set(0,narrow?.3:0,2.3);
-    portal.visible=!still && p<1.13;
+    portal.visible=!still && p>.27 && p<1.13;
     rotor.rotation.z=time*1.85;
     const phase=still?0:Math.sin(time*1.3);
     for(const [i,f] of flames.children.entries())f.scale.y=still?1:1+.26*Math.sin(time*8.2+i*2);

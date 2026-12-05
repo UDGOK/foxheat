@@ -1,14 +1,14 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright-core');
 async function main(){
-  const origin='https://foxheat.vercel.app';
+  const origin='https://www.okheatair.com';
   const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox'],headless:true});
   try{
     for(const [width,height] of [[390,844],[1440,900]]){
       const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const r=await page.goto(origin);assert.equal(r.status(),200);
-      await page.getByRole('heading',{name:/Follow.*air/i}).waitFor();
+      await page.getByRole('heading',{name:/Inside.*air/i}).waitFor();
       for (const mode of ['Heating','Cooling']) {
         await page.getByRole('button',{name:mode,exact:true}).click();
         assert.equal(await page.getByRole('link',{name:/Schedule service/}).getAttribute('href'),'/desk.html?service='+mode.toLowerCase());

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { buildHandler, studioReflection } from './air-handler';
 import { photographicStage } from './cinematography';
 import { airCurrent } from './air-current';
 import { buildTravel } from './travel';
@@ -10,10 +10,11 @@ export function createFlow(canvas, isHeating, inspection) {
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
   renderer.autoClear=false;
   const scene=new T.Scene();
-  const pmrem=new T.PMREMGenerator(renderer),studio=new RoomEnvironment();
-  const reflection=pmrem.fromScene(studio,.07);
+  const reflection=studioReflection(renderer);
   renderer.setClearColor(0x000000,0);renderer.autoClear=false;
-  scene.environment=reflection.texture;studio.dispose();pmrem.dispose();
+  scene.environment=reflection.texture;
+  const handler=buildHandler(scene);
+  const assembly=document.querySelector('.assembly-slider'),turntable=document.querySelector('.turntable');
   scene.fog=new T.FogExp2(0x13201f,.051);
   const camera=new T.PerspectiveCamera(42,1,.1,90);
   const sky=new T.HemisphereLight(0xe9fff9,0x65736e,2.4);
@@ -67,6 +68,7 @@ export function createFlow(canvas, isHeating, inspection) {
     camera.position.y=approach*.22+intro*.36;
     camera.rotation.set(-approach*.055,-approach*.16,approach*.036);
     travel(p,time,width,canvas.clientHeight,reduced.matches,intro);
+    handler.update(p,time,camera.aspect,width<=650,reduced.matches,Number(assembly.value)/100,Number(turntable.value)*Math.PI/180);
     canvas.dataset.chapter=String(Math.round(p));
     canvas.dataset.cameraZ=camera.position.z.toFixed(2);
     const station=Math.round(p);
@@ -109,6 +111,7 @@ export function createFlow(canvas, isHeating, inspection) {
     refresh();
   }
   function scroll(){if(reduced.matches&&previous!==Math.round(progress())){previous=Math.round(progress());refresh();}}
+  assembly.addEventListener('input',refresh);turntable.addEventListener('input',refresh);
   const ro=new ResizeObserver(resize);ro.observe(canvas);anchors.forEach(el=>ro.observe(el));
   window.addEventListener('scroll',scroll,{passive:true});
   document.addEventListener('visibilitychange',refresh);reduced.addEventListener('change',refresh);resize();
@@ -118,6 +121,7 @@ export function createFlow(canvas, isHeating, inspection) {
     document.removeEventListener('visibilitychange',refresh);reduced.removeEventListener('change',refresh);
     const assets=new Set();scene.traverse(obj=>{if(obj.geometry)assets.add(obj.geometry);if(obj.material)assets.add(obj.material);});
     window.removeEventListener('pointermove',pointer);
+    assembly.removeEventListener('input',refresh);turntable.removeEventListener('input',refresh);handler.texture.dispose();
     mote.dispose();reflection.dispose();assets.forEach(asset=>asset.dispose());renderer.dispose();
   }};
 }

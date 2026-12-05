@@ -12,7 +12,7 @@ export default function Home() {
 
   return <div className={heating ? "warm tour" : "tour"}>
     <Head>
-      <title>Fox Heat &amp; Air | Follow the Air</title>
+      <title>Fox Heat &amp; Air | Inside the Air</title>
       <meta name="theme-color" content="#141b19" />
       <link rel="icon" href="/icon.png" />
       <link rel="stylesheet" href="/comfort.css" />
@@ -25,12 +25,16 @@ export default function Home() {
     <main className="opening" id="start">
       <div className="room" />
       <section>
-        <div className="eyebrow">FOX HEAT &amp; AIR</div>
-        <h1>Follow<br />the <i>air.</i></h1>
-        <p>Heating, cooling &amp; building maintenance.</p>
+        <div className="eyebrow">HEATING · COOLING · BUILDING MAINTENANCE</div>
+        <h1>Inside<br /> the <i>air.</i></h1>
+        <p>Explore the fan, grille and copper coil that move and condition your air.</p>
         <a className="book" href={'/desk.html?service=' + mode.toLowerCase()}>Schedule service <span>↗</span></a>
       </section>
       <a className="explore" href="#cooling" onClick={event=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches){event.preventDefault();setPlaying(true);}}}>Explore services · Fly through ↗</a>
+      <div className="bench-controls">
+        <label>Separate parts<input className="assembly-slider" type="range" min="0" max="100" defaultValue="58" /></label>
+        <label>Rotate assembly<input className="turntable" type="range" min="-120" max="120" defaultValue="0" /></label>
+      </div>
       <aside aria-label="Comfort dial">
         <div className="dial">
           <strong>{heating ? '74°' : '72°'}</strong><small>{mode.toUpperCase()}</small>
