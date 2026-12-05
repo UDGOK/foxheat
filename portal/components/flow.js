@@ -1,10 +1,17 @@
 import * as T from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { photographicStage } from './cinematography';
+import { airCurrent } from './air-current';
 import { equipment } from './equipment';
 
-export function createFlow(canvas, isHeating) {
+export function createFlow(canvas, isHeating, inspection) {
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+  renderer.autoClear=false;
   const scene=new T.Scene();
+  const pmrem=new T.PMREMGenerator(renderer),studio=new RoomEnvironment();
+  const reflection=pmrem.fromScene(studio,.07);
+  scene.environment=reflection.texture;studio.dispose();pmrem.dispose();
   scene.fog=new T.FogExp2(0x13201f,.051);
   const camera=new T.PerspectiveCamera(42,1,.1,90);
   const sky=new T.HemisphereLight(0xe9fff9,0x65736e,2.4);
@@ -15,6 +22,10 @@ export function createFlow(canvas, isHeating) {
   scene.add(sky,key,rim);
   const {models,fan}=equipment();
   const anchors=[document.querySelector('.opening'),...document.querySelectorAll('.chapter')];
+  const plates=photographicStage(anchors.slice(1));
+  const aim=new T.Vector2(),drift=new T.Vector2();
+  const pointer=e=>aim.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
+  window.addEventListener('pointermove',pointer,{passive:true});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   models.forEach((m,i)=>{m.position.z=-(i+1)*10;scene.add(m);});
   // A continuous bundle of filaments threads the equipment stations.
@@ -24,16 +35,15 @@ export function createFlow(canvas, isHeating) {
     const y=Math.cos(u*.78+time*.28)*.65+Math.sin(u+k*.14)*.21-.5;
     return [x,y,z];
   }
-  const ribbon=new T.LineBasicMaterial({transparent:true,opacity:.52,depthWrite:false,blending:T.AdditiveBlending});
-  const strands=Array.from({length:15},()=>{
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(190*3),3).setUsage(T.DynamicDrawUsage));
-    const line=new T.Line(geo,ribbon);line.frustumCulled=false;scene.add(line);return geo.attributes.position;
-  });
+  const {mesh:current,uniforms:air}=airCurrent();scene.add(current);
+  const sprite=document.createElement('canvas');sprite.width=sprite.height=32;
+  const ctx=sprite.getContext('2d'),halo=ctx.createRadialGradient(16,16,0,16,16,16);
+  halo.addColorStop(0,'#fff');halo.addColorStop(.20,'rgba(255,255,255,.65)');halo.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=halo;ctx.fillRect(0,0,32,32);const mote=new T.CanvasTexture(sprite);
   const dots=new T.BufferGeometry();
   const positions=new T.BufferAttribute(new Float32Array(320*3),3);
   dots.setAttribute('position',positions);
-  const pointMaterial=new T.PointsMaterial({size:.043,color:0xe1fff4,transparent:true,opacity:.85,depthWrite:false,blending:T.AdditiveBlending});
+  const pointMaterial=new T.PointsMaterial({map:mote,size:.047,color:0xe1fff4,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending});
   const particles=new T.Points(dots,pointMaterial);particles.frustumCulled=false;scene.add(particles);
   const offsets=[];
   let frame, width, previous=-1;
@@ -47,25 +57,26 @@ export function createFlow(canvas, isHeating) {
     camera.position.z=7-10*(reduced.matches?Math.round(p):p);
     const station=Math.round(p);
     const hot=station===2||(station===0&&isHeating());
-    ribbon.color.setHex(hot?0xffaa63:0x65ebd4);
+    drift.lerp(aim,.045);
+    air.clock.value=time;air.eye.value=camera.position.z;
+    air.warmth.value=T.MathUtils.lerp(air.warmth.value,hot?1:0,reduced.matches?1:.09);
+    air.strength.value=station<=2?1.45:.43;
+    pointMaterial.opacity=station<=2?.55:.26;
+    pointMaterial.color.setHex(hot?0xffc49c:0xdaf2e9);
     models.forEach((m,i)=>{
-      m.visible=Math.abs(p-i-1)<.99;
-      m.rotation.set(.12,-.34+.17*Math.sin(time*.49),0);
+      m.visible=Math.abs(p-i-1)<.99 && inspection()===anchors[i+1].id;
+      m.rotation.set(.09+.04*drift.y,-.32+.12*Math.sin(time*.28)+.23*drift.x,0);
     });
     fan.rotation.z=time*2.6;
-    strands.forEach((a,k)=>{
-      for(let j=0;j<a.count;j++){
-        const z=camera.position.z+1-j*.13;
-        a.setXYZ(j,...stream(z,k-7,time));
-      }
-      a.needsUpdate=true;
-    });
     for(let i=0;i<positions.count;i++){
       const z=camera.position.z-((i*.713+time*1.9)%22);
       const [x,y]=stream(z,i%19-9,time);
       positions.setXYZ(i,x+.12*Math.sin(i),y+.12*Math.cos(i),z);
     }
     positions.needsUpdate=true;
+    renderer.clear();
+    plates.draw(renderer,width,canvas.clientHeight,time,drift,reduced.matches,p);
+    renderer.clearDepth();
     renderer.render(scene,camera);
     if(!reduced.matches&&!document.hidden)frame=requestAnimationFrame(render);
   }
@@ -91,6 +102,7 @@ export function createFlow(canvas, isHeating) {
     cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('scroll',scroll);
     document.removeEventListener('visibilitychange',refresh);reduced.removeEventListener('change',refresh);
     const assets=new Set();scene.traverse(obj=>{if(obj.geometry)assets.add(obj.geometry);if(obj.material)assets.add(obj.material);});
-    assets.forEach(asset=>asset.dispose());renderer.dispose();
+    window.removeEventListener('pointermove',pointer);
+    plates.dispose();mote.dispose();reflection.dispose();assets.forEach(asset=>asset.dispose());renderer.dispose();
   }};
 }

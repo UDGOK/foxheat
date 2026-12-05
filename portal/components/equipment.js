@@ -1,11 +1,12 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export function equipment() {
   const metal = new T.MeshStandardMaterial({color:0x83938f,metalness:.7,roughness:.29});
   const dark = new T.MeshStandardMaterial({color:0x19282c,metalness:.55,roughness:.38});
   const copper = new T.MeshStandardMaterial({color:0xcb7944,metalness:.65,roughness:.3});
   const mint = new T.MeshStandardMaterial({color:0x8effdf,emissive:0x25a68e,emissiveIntensity:.85});
-  const box = new T.BoxGeometry();
+  const box = new RoundedBoxGeometry(1,1,1,2,.035);
   const cylinder = new T.CylinderGeometry(1,1,1,48);
   function part(parent, geo, mat, x,y,z,w,h,d) {
     const mesh = new T.Mesh(geo,mat);
@@ -52,6 +53,26 @@ export function equipment() {
   for(let i=0;i<4;i++){
     const y=.68-i*.46;pipe(inspection,[[-.59,y,.18],[-.49,y-.09,.18],[-.31,y+.12,.18]],mint,.032);
     part(inspection,box,metal,.17,y,.17,.66,.055,.04);
+  }
+  // Thin stamped fins and mounting hardware catch the softbox reflections.
+  const finSet=new T.InstancedMesh(box,metal,34);
+  const transform=new T.Object3D();
+  for(let i=0;i<34;i++){
+    transform.position.set(-1.165,-1.04+i*.062,0);
+    transform.scale.set(.045,.019,1.1);transform.updateMatrix();
+    finSet.setMatrixAt(i,transform.matrix);
+  }
+  ac.add(finSet);
+  const fastener=new T.CylinderGeometry(.038,.038,.019,6);
+  for(const [unit,w,h,z] of [[ac,1.04,1.08,.64],[heat,.74,1.13,.59],[panel,.80,1.20,.39]]){
+    for(const x of [-w,w])for(const y of [-h,h]){
+      part(unit,fastener,metal,x,y,z,1,1,1).rotation.x=Math.PI/2;
+    }
+  }
+  for(let i=0;i<3;i++){
+    part(building,box,metal,-.72+i*.62,1.5,0,.48,.22,.45);
+    const union=new T.CylinderGeometry(.19,.19,.18,6);
+    for(const x of [-.91,.92])part(water,union,metal,x,(x<0?-1:-.29)+i*.62,x<0?-.23:.32,1,1,1).rotation.z=Math.PI/2;
   }
   return {models,fan};
 }

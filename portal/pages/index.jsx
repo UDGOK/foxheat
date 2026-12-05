@@ -5,6 +5,7 @@ import Airflow from '../components/Airflow';
 
 export default function Home() {
   const [heating, setHeating] = useState(false);
+  const [inspecting, setInspecting] = useState('');
   const mode = heating ? 'Heating' : 'Cooling';
 
   return <div className={heating ? "warm tour" : "tour"}>
@@ -39,12 +40,14 @@ export default function Home() {
         </div>
       </aside>
     </main>
-    <div className="stage"><Airflow heating={heating} /></div>
+    <div className="stage"><Airflow heating={heating} inspecting={inspecting} /></div>
     <div className="chapters">
-      {services.map(([id,title,description],i) => <article className="chapter" key={id} id={id}>
+      {services.map(([id,title,description],i) => <article className={'chapter'+(inspecting===id?' inspecting':'')} key={id} id={id}>
+        <img className="scene-photo" src={'/scenes/'+id+'.webp'} loading="lazy" decoding="async" alt="" />
         <div className="copy"><div className="eyebrow">FOX SERVICE COLLECTION · {String(i+1).padStart(2,'0')} / 06</div>
           <h2>{title}</h2><p>{description}</p>
           <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>
+          <button className="inspect" aria-pressed={inspecting===id} onClick={()=>setInspecting(inspecting===id?'':id)}>{inspecting===id?'Return to scene':'View 3D model'}</button>
           <a className="next" href={i+1<services.length?'#'+services[i+1][0]:'#start'}>{i+1<services.length?'Next · '+services[i+1][1]+' ↓':'Back to the entrance ↑'}</a>
         </div>
       </article>)}
