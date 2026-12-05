@@ -4,6 +4,7 @@ import {SiteNav,SiteFooter} from '../components/SiteNav';
 import {catalog,phone,phoneHref} from '../components/catalog';
 import {chapters,elements} from '../components/elements';
 import ElementStage from '../components/ElementStage';
+import FoxArrival, {FullscreenControl} from '../components/FoxArrival';
 import useFlight from '../components/useFlight';
 
 export default function Home(){
@@ -29,7 +30,8 @@ export default function Home(){
   const warm=[2,3,4].includes(selected);
   const booking=selected===0?'cooling':hero.service;
   return <div className="element-site">
-    <Head><title>Fox Heat &amp; Air | Heating, cooling &amp; building maintenance</title><meta name="description" content="Heating, cooling, duct cleaning and building maintenance in Glenpool, Oklahoma. Explore the elements and schedule service with Fox Heat & Air."/><meta name="theme-color" content="#081210"/><link rel="icon" href="/icon.png"/><link rel="stylesheet" href="/field.css"/><link rel="stylesheet" href="/elements.css"/><link rel="preload" as="image" href="/elements/air.webp"/></Head>
+    <Head><title>Fox Heat &amp; Air | Heating, cooling &amp; building maintenance</title><meta name="description" content="Heating, cooling, duct cleaning and building maintenance in Glenpool, Oklahoma. Explore the elements and schedule service with Fox Heat & Air."/><meta name="theme-color" content="#081210"/><link rel="icon" href="/icon.png"/><link rel="stylesheet" href="/field.css"/><link rel="stylesheet" href="/elements.css"/><link rel="stylesheet" href="/fox-arrival.css"/><script src="/fox-arrival-start.js" /><link rel="preload" as="image" href="/elements/air.webp"/></Head>
+    <FoxArrival/>
     <SiteNav/>
     <main>
       <div className="element-tour">
@@ -42,7 +44,7 @@ export default function Home(){
             <div className="element-actions"><a className="book" href={'/desk.html?service='+booking}>Schedule service ↗</a><a href={phoneHref}>{phone}</a></div>
           </div>
           <div className="hero-console"><div role="group" aria-label="Choose an element" className="element-switch">{elements.map((e,i)=><button key={e.id} aria-pressed={selected===i} onClick={()=>select(i)} style={{'--ink':e.color}}>{e.name}</button>)}</div>
-          <div className="comfort-settings"><label>Comfort dial <input aria-label="Comfort dial" type="range" min="0" max="1" value={Number(warm)} aria-valuetext={warm?'Heating':'Cooling'} onChange={e=>select(e.target.value==='1'?3:1)}/><b>{warm?'Heating':'Cooling'}</b></label><button aria-pressed={paused} onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button></div></div>
+          <div className="comfort-settings"><label>Comfort dial <input aria-label="Comfort dial" type="range" min="0" max="1" value={Number(warm)} aria-valuetext={warm?'Heating':'Cooling'} onChange={e=>select(e.target.value==='1'?3:1)}/><b>{warm?'Heating':'Cooling'}</b></label><button aria-pressed={paused} onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button><FullscreenControl/></div></div>
           <a className="scroll-cue" href="#cooling">Scroll through the elements ↓</a>
         </section>
         {chapters.map((chapter,i)=>{
@@ -59,3 +61,4 @@ export default function Home(){
     </main><SiteFooter/>
   </div>;
 }
+
