@@ -45,7 +45,11 @@ async function journey(browser,width,height,name){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('response',r=>{if(r.url().startsWith(origin+'/')&&r.status()>=400)errors.push(r.status()+' '+r.url());});
+  let sessionChecks=0;
+  page.on('response',r=>{
+    if(r.url()===origin+'/api/fox/workspace'&&r.status()===401){sessionChecks++;return;}
+    if(r.url().startsWith(origin+'/')&&r.status()>=400)errors.push(r.status()+' '+r.url());
+  });
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow at '+width+' '+page.url());
   try{
     await page.goto(origin);
@@ -73,6 +77,7 @@ async function journey(browser,width,height,name){
     await page.getByRole('heading',{name:'Owner / manager login'}).waitFor();await fits();
     await page.goto(origin+'/desk.html');await page.getByRole('button',{name:'Activate client account'}).click();
     await page.getByLabel('Assigned email').waitFor();await fits();
+    assert.ok(sessionChecks>=2,'Both private portal entry points must request a session');
     assert.deepEqual(errors,[]);
     console.log(name,width+'x'+height,'navigation, intake, activation and owner entry passed');
   }finally{await page.close();}
