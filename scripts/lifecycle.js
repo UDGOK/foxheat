@@ -73,6 +73,18 @@ async function main(){
   assert.ok(!bWorkspace.jobs.some(j=>j.site===site.id)&&!bWorkspace.bills.some(b=>b.job===job.id));
   await work('link-property-email',{mode:'correct',source:site.id,version:site.version,email:B.email,confirmCorrection:true},manager,409);
   await work('link-property-email',{mode:'new',email:A.email,name:'Forbidden',address:'QA address'},A.cookie,403);
+  const price=(action,details={},cookie=manager,expected=200)=>work('customer-pricing',{action,...details},cookie,expected);
+  const defaults=(await price('view',{client:A.id})).data;
+  await price('view',{client:A.id},A.cookie,403);
+  await price('set-tiers',{version:defaults.settingsVersion,rates:[15000,12500,10000]});
+  await price('assign',{client:A.id,version:defaults.profileVersion,tier:2,override:null});
+  let rated=(await price('view',{client:A.id})).data;assert.equal(rated.rate,12500);
+  const hourly={job:job.id,type:'Estimate',due:'2028-06-10',taxCents:0,lines:[{hourly:true,qty:1.25,cents:12500,client:A.id}]};
+  const ratedBill=(await price('bill',{bill:hourly})).data.documentId;
+  await price('assign',{client:A.id,version:rated.profileVersion,tier:3,override:9500});
+  assert.equal((await price('view',{client:A.id})).data.rate,9500);
+  assert.equal((await request('workspace',null,A.cookie)).data.bills.find(b=>b.id===ratedBill).total,15625);
+  await price('bill',{bill:hourly},manager,409);
   const multi={client:B.id,email:B.email,properties:[{source:site.id,version:site.version},{name:'Warehouse',address:'111 QA Ave'}]};
   const additions=(await work('customer-properties',multi)).data.siteIds;
   assert.equal(additions.length,2);assert.equal(additions[0],alternate.data.siteId);

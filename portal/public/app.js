@@ -72,7 +72,7 @@ function customers(){
  const clients=data.people.filter(p=>p.role==='Client').sort((a,b)=>a.name.localeCompare(b.name));
  const counts=new Map();
  for(const s of activeSites())counts.set(s.client,(counts.get(s.client)||0)+1);
- return header('Customers','',button('Add customer','new-customer','','primary'))+
+ return header('Customers','','<div class="actions">'+button('Hourly rates','hourly-tiers')+button('Add customer','new-customer','','primary')+'</div>')+
  '<div class="panel"><label>Search customers<input type="search" data-filter-list="customer-directory" placeholder="Name or email"></label><div id="customer-directory">'+clients.map(p=>{
    const n=counts.get(p.id)||0;
    return record('customer-detail',p.id,p.name,p.email+' · '+n+(n===1?' property':' properties'),p.active?'Active':'Disabled','People');
@@ -277,7 +277,7 @@ function customerForm(){
 }
 function customerDetail(p){
  if(!p||!manager())return;
- dialog(p.name,'<p>'+e(p.email)+'</p>'+linkedProperties(p)+button('Edit customer account','account-form',p.id));
+ dialog(p.name,'<p>'+e(p.email)+'</p>'+button('Customer billing rate','customer-rate',p.id)+linkedProperties(p)+button('Edit customer account','account-form',p.id));
 }
 function manageProperties(p){
  if(!p?.active||p.role!=='Client'||!manager())return;
@@ -329,10 +329,66 @@ function linkedProperties(p){
    (sites.length?'':'<p>No properties linked yet.</p>')+'<div class="actions">'+(p.active?button('Add properties','customer-property',p.id,'primary'):'')+(sites.length?button('Edit or remove properties','edit-customer-sites',p.id):'')+'</div>';
 }
 function accountForm(p,assign=false){dialog(p?'Edit person':assign?'Assign client email':'Add person',form('account',p,field('Full name / company','name',p?.name)+field('Email','email',p?.email,'email')+(p?`<p>${e(p.role)}</p>`:select('Access role','role',assign?['Client']:['Client','Technician','Manager']))+field(p?'Set new password (optional)':'Initial password','password','','password',false,'minlength="12" maxlength="128" autocomplete="new-password"')+(!p?'<p class="meta">For a client, leave the password empty so they can choose one after email verification. Staff require an initial password.</p>':'')+select('Account status','active',[['true','Active'],['false','Disabled']],String(p?.active??true)))+linkedProperties(p));}
+const tierNames=['Tier 1 · Standard','Tier 2 · Preferred','Tier 3 · Lowest'];
+const pricing=(action,p={})=>api('field',{operation:'customer-pricing',data:{action,...p}});
+const dollarInput=(label,name,value,required=true)=>field(label,name,value==null?'':(value/100).toFixed(2),'number',required,'min=".01" max="1000000" step=".01"');
+async function hourlyTiers(){
+ const state=await pricing('view');
+ dialog('Hourly rates',form('set-tiers',null,'<p>Set the hourly labor rate for each tier. New customers start on Tier 1.</p>'+
+ tierNames.map((name,i)=>dollarInput(name+' ($/hour)','tier'+i,state.rates[i])).join('')+'<input type="hidden" name="revision" value="'+state.settingsVersion+'">','Save hourly rates'));
+}
+async function customerRate(id){
+ const customer=data.people.find(p=>p.id===id),state=await pricing('view',{client:id});
+ dialog('Customer billing rate',form('assign-rate',customer,'<p>'+e(customer.name)+' · Current rate: <strong>'+e(state.rate==null?'Not set':money(state.rate)+'/hour')+'</strong></p>'+
+ select('Hourly rate tier','tier',tierNames.map((n,i)=>[String(i+1),n+' · '+(state.rates[i]==null?'Not set':money(state.rates[i])+'/hr')]),String(state.tier))+
+ dollarInput('Custom hourly rate (optional)','override',state.override,false)+'<p class="meta">Leave the custom rate blank to follow the selected tier. Changes apply to new labor lines.</p><input type="hidden" name="revision" value="'+state.profileVersion+'">','Save customer rate'));
+}
+function requestKey(f,payload){
+ const sig=JSON.stringify(payload);
+ if(f.dataset.signature!==sig){f.dataset.signature=sig;f.dataset.request=crypto.randomUUID();}
+ return f.dataset.request;
+}
+function laborLine(l,index=-1,clientId=''){
+ return '<div class="line" data-hourly data-original="'+index+'" data-client="'+e(clientId)+'">'+
+ '<label>Labor description<input name="description" value="Service labor" readonly></label>'+
+ field('Labor hours','qty',l.qty,'number',true,'min=".01" max="10000" step=".01"')+
+ field('Hourly rate ($)','dollars',(l.cents/100).toFixed(2),'number',true,'readonly step=".01"')+button('×','remove-line')+'</div>';
+}
+async function addLabor(f){
+ const old=data.bills.find(b=>b.id===f.dataset.id);
+ const job=data.jobs.find(j=>j.id===(old?.job||f.elements.job?.value));
+ if(!job)throw Error('Select a work order.');
+ const state=await pricing('view',{client:job.client});
+ if(state.rate==null)throw Error('Set hourly rates under Customers → Hourly rates, or set a custom rate on this customer.');
+ const rows=f.querySelector('#lines'),first=rows.firstElementChild;
+ if(rows.children.length===1&&first.querySelector('[name=description]').value===''&&Number(first.querySelector('[name=dollars]').value)===0)first.remove();
+ rows.insertAdjacentHTML('beforeend',laborLine({qty:1,cents:state.rate},-1,job.client));
+ rows.lastElementChild.querySelector('[name=qty]').focus();
+}
+async function savePricing(f,p){
+ const tierForm=f.dataset.form==='set-tiers',client=f.dataset.id;
+ const payload=tierForm?{version:Number(p.revision),rates:[0,1,2].map(i=>Math.round(Number(p['tier'+i])*100))}:
+ {version:Number(p.revision),client,tier:Number(p.tier),override:p.override===''?null:Math.round(Number(p.override)*100)};
+ await pricing(tierForm?'set-tiers':'assign',{...payload,requestId:requestKey(f,payload)});
+ if(tierForm)modal.close();else customerDetail(data.people.find(c=>c.id===client));
+ toast(tierForm?'Hourly rates saved':'Customer billing rate saved');
+}
+async function saveLaborBill(f,p){
+ const old=data.bills.find(b=>b.id===f.dataset.id);
+ const bill={job:old?.job||p.job,type:old?.type||p.type,due:p.due,link:p.link,taxCents:Math.round(Number(p.tax)*100),
+   lines:[...f.querySelectorAll('#lines .line')].map(row=>{
+     const get=k=>row.querySelector('[name='+k+']').value;
+     return {description:get('description'),qty:Number(get('qty')),cents:Math.round(Number(get('dollars'))*100),
+       ...(row.hasAttribute('data-hourly')?{hourly:true,index:Number(row.dataset.original),client:row.dataset.client}:{})};
+   })};
+ if(old)Object.assign(bill,{id:old.id,version:Number(f.dataset.version)});
+ const result=await pricing('bill',{bill,requestId:requestKey(f,bill)});
+ data=await api('workspace');render();billDetail(data.bills.find(b=>b.id===result.documentId));toast('Document saved');
+}
 function line(l={description:'',qty:1,cents:0}){return `<div class="line">${field('Description','description',l.description)}${field('Qty','qty',l.qty,'number',true,'min="1" max="10000"')}${field('Unit $','dollars',(l.cents/100).toFixed(2),'number',true,'min="0" step=".01"')}${button('×','remove-line')}</div>`;}
 function billForm(b,jobId){if(!data.jobs.length)return dialog('New billing document',`<p>Create a work order first.</p>${button('New work order','new-job')}`);
- dialog(b?'Edit '+b.type.toLowerCase():'New billing document',form('bill',b,(b?`<p>${e(docsLabel(b))}</p>`:select('Work order','job',data.jobs.map(j=>[j.id,code(j)+' · '+j.title]),jobId)+select('Document','type',['Invoice','Estimate']))+field('Due / valid through','due',b?.due||shift(centralDay(),30),'date')+`<div id="lines">${(b?.lines||[undefined]).map(l=>line(l)).join('')}</div>`+button('Add line item','add-line')+field('Tax amount ($)','tax',(b?.taxCents||0)/100,'number',true,'min="0" step=".01"')+field('Stripe or Square payment link (invoice only)','link',b?.link,'url',false),'Save document'));}
-function billDetail(b){const job=data.jobs.find(j=>j.id===b.job);dialog(docsLabel(b),`${pill(billState(b))}<p class="facts">${e(person(b.client))}<br>${e(job?.title)} · ${e(site(job?.site))}<br>${e(data.sites.find(s=>s.id===job?.site)?.address)}<br>Due ${e(dateText(b.due,{month:'long',day:'numeric',year:'numeric'}))}</p><table class="billtable"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>${b.lines.map(l=>`<tr><td>${e(l.description)}</td><td>${l.qty}</td><td>${money(l.cents)}</td><td>${money(l.qty*l.cents)}</td></tr>`).join('')}</tbody></table><p class="facts">Subtotal ${money(b.subtotal)}<br>Tax ${money(b.taxCents)}<br><strong>Total ${money(b.total)}</strong>${b.type==='Invoice'?`<br>Balance ${money(amountOpen(b))}`:''}</p>${b.payments.map(p=>`<p>${e(p.reference)} · ${money(p.cents)} · ${e(new Date(p.at).toLocaleDateString())}</p>`).join('')}<div class="actions">${FoxDocuments.link(b.type==='Invoice'?'invoice':'estimate',b.id,'View / print '+b.type.toLowerCase())}${manager()&&b.type==='Estimate'&&b.decision==='Approved'&&!b.invoiceId?button('Convert to invoice','convert',b.id,'primary'):''}${b.invoiceId?button('View invoice','bill-detail',b.invoiceId):''}${b.estimateId?button('View estimate','bill-detail',b.estimateId):''}${manager()&&!b.decision&&!b.payments.length?button('Edit','bill-form',b.id):''}${manager()&&b.type==='Invoice'&&amountOpen(b)>0?button('Record payment','payment',b.id):''}${client()&&b.type==='Estimate'&&!b.decision?button('Approve estimate','approve',b.id,'primary')+button('Decline estimate','decline',b.id):''}${b.link&&amountOpen(b)>0?`<a class="button primary" href="${e(b.link)}" target="_blank" rel="noopener noreferrer">Pay invoice</a>`:''}</div>`);}
+ dialog(b?'Edit '+b.type.toLowerCase():'New billing document',form('bill',b,(b?`<p>${e(docsLabel(b))}</p>`:select('Work order','job',data.jobs.map(j=>[j.id,code(j)+' · '+j.title]),jobId)+select('Document','type',['Invoice','Estimate']))+field('Due / valid through','due',b?.due||shift(centralDay(),30),'date')+`<div id="lines">${(b?.lines||[undefined]).map((l,i)=>l?.labor?laborLine(l,i,b.client):line(l)).join('')}</div>`+button('Add hourly labor','add-labor')+button('Add line item','add-line')+field('Tax amount ($)','tax',(b?.taxCents||0)/100,'number',true,'min="0" step=".01"')+field('Stripe or Square payment link (invoice only)','link',b?.link,'url',false),'Save document'));}
+function billDetail(b){const job=data.jobs.find(j=>j.id===b.job);dialog(docsLabel(b),`${pill(billState(b))}<p class="facts">${e(person(b.client))}<br>${e(job?.title)} · ${e(site(job?.site))}<br>${e(data.sites.find(s=>s.id===job?.site)?.address)}<br>Due ${e(dateText(b.due,{month:'long',day:'numeric',year:'numeric'}))}</p><table class="billtable"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>${b.lines.map(l=>`<tr><td>${e(l.description)}</td><td>${l.qty}</td><td>${money(l.cents)}</td><td>${money(l.amountCents??l.qty*l.cents)}</td></tr>`).join('')}</tbody></table><p class="facts">Subtotal ${money(b.subtotal)}<br>Tax ${money(b.taxCents)}<br><strong>Total ${money(b.total)}</strong>${b.type==='Invoice'?`<br>Balance ${money(amountOpen(b))}`:''}</p>${b.payments.map(p=>`<p>${e(p.reference)} · ${money(p.cents)} · ${e(new Date(p.at).toLocaleDateString())}</p>`).join('')}<div class="actions">${FoxDocuments.link(b.type==='Invoice'?'invoice':'estimate',b.id,'View / print '+b.type.toLowerCase())}${manager()&&b.type==='Estimate'&&b.decision==='Approved'&&!b.invoiceId?button('Convert to invoice','convert',b.id,'primary'):''}${b.invoiceId?button('View invoice','bill-detail',b.invoiceId):''}${b.estimateId?button('View estimate','bill-detail',b.estimateId):''}${manager()&&!b.decision&&!b.payments.length?button('Edit','bill-form',b.id):''}${manager()&&b.type==='Invoice'&&amountOpen(b)>0?button('Record payment','payment',b.id):''}${client()&&b.type==='Estimate'&&!b.decision?button('Approve estimate','approve',b.id,'primary')+button('Decline estimate','decline',b.id):''}${b.link&&amountOpen(b)>0?`<a class="button primary" href="${e(b.link)}" target="_blank" rel="noopener noreferrer">Pay invoice</a>`:''}</div>`);}
 async function calendarDialog(){
  const state=await api('calendar/status');
  const title=state.connected?'Fox Dispatch is connected':'Connect Fox Dispatch';
@@ -373,6 +429,7 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
  case 'signin':return login();
  case 'resend':return verifyForm(await api('resend',{challenge:challenge.challenge}));
  case 'assign-client':case 'new-customer':return customerForm();
+ case 'hourly-tiers':return hourlyTiers();case 'customer-rate':return customerRate(id);case 'add-labor':return addLabor(el.form);
  case 'edit-customer-sites':return editCustomerProperties(data.people.find(c=>c.id===id));
  case 'customer-detail':return customerDetail(data.people.find(c=>c.id===id));
  case 'property-row':{const list=el.form.querySelector('[data-property-rows]');list.insertAdjacentHTML('beforeend',newAddressRow());list.lastElementChild.querySelector('input').focus();return;}
@@ -417,7 +474,7 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-act]');if(!el||pending)return;pending=true;try{await act(el.dataset.act,el.dataset.id,el);}catch(err){const box=modal.open?modal.querySelector('#dialogerror'):null;if(box)box.textContent=err.message;else toast(err.message);}finally{pending=false;}});
 document.addEventListener('submit',async ev=>{const f=ev.target;if(!f.dataset.form)return;ev.preventDefault();if(pending)return;pending=true;const submit=f.querySelector('[type=submit]');if(submit)submit.disabled=true;
  const fd=new FormData(f),p=Object.fromEntries(fd);if(f.dataset.id){p.id=f.dataset.id;p.version=Number(f.dataset.version);}if('active'in p)p.active=p.active==='true';const action=f.dataset.form;
- try{if(action==='edit-customer-sites'){await updateCustomerSites(f,ev.submitter?.value==='remove'?'remove':'edit');return;}if(['customer-sites','customer-create'].includes(action)){await saveCustomerProperties(f,p);return;}if(action==='property-email'){await savePropertyEmail(f,p);return;}if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
+ try{if(['set-tiers','assign-rate'].includes(action)){await savePricing(f,p);return;}if(action==='bill'&&f.querySelector('[data-hourly]')){await saveLaborBill(f,p);return;}if(action==='edit-customer-sites'){await updateCustomerSites(f,ev.submitter?.value==='remove'?'remove':'edit');return;}if(['customer-sites','customer-create'].includes(action)){await saveCustomerProperties(f,p);return;}if(action==='property-email'){await savePropertyEmail(f,p);return;}if(['login','activate','verify'].includes(action)){if(action==='verify')p.challenge=challenge.challenge;const reply=await api(action,p);if(reply.verificationRequired)verifyForm(reply);else{challenge=null;data=reply;openWorkspace();}}else{
  if(action==='bill'){p.lines=fd.getAll('description').map((description,i)=>({description,qty:Number(fd.getAll('qty')[i]),cents:Math.round(Number(fd.getAll('dollars')[i])*100)}));p.taxCents=Math.round(Number(p.tax)*100);}
  if(action==='payment')p.cents=Math.round(Number(p.amount)*100);await submitCommand(action,p);}
  }catch(err){const box=f.querySelector('.error');if(box)box.textContent=err.message;if(err.status===409){data=await api('workspace');render();}}

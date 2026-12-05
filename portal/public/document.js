@@ -38,7 +38,7 @@
     let content='',qrTitle='Scan for document details';
     if(['invoice','estimate'].includes(kind)){
       const paid=item.payments.reduce((sum,p)=>sum+p.cents,0),due=item.total-paid;
-      content=h('Service detail')+'<table><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>'+item.lines.map(l=>'<tr><td>'+esc(l.description)+'</td><td>'+esc(l.qty)+'</td><td>'+money(l.cents)+'</td><td>'+money(l.qty*l.cents)+'</td></tr>').join('')+'</tbody></table>'+
+      content=h('Service detail')+'<table><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>'+item.lines.map(l=>'<tr><td>'+esc(l.description)+'</td><td>'+esc(l.qty)+(l.labor?' hr':'')+'</td><td>'+money(l.cents)+(l.labor?'/hr':'')+'</td><td>'+money(l.amountCents??l.qty*l.cents)+'</td></tr>').join('')+'</tbody></table>'+
         '<div class="numbers"><p>Subtotal <b>'+money(item.subtotal)+'</b></p><p>Tax <b>'+money(item.taxCents)+'</b></p>'+(kind==='invoice'?'<p>Total <b>'+money(item.total)+'</b></p><p>Payments <b>'+money(paid)+'</b></p>':'')+'</div>'+total(kind==='invoice'?'Balance due':'Estimate total',money(kind==='invoice'?due:item.total))+
         '<p class="note">'+esc((kind==='invoice'?'Due ':'Valid through ')+date(item.due)+(item.decision?' · '+item.decision:''))+'</p>';
       if(kind==='invoice'&&due>0&&item.link){
