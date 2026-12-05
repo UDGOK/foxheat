@@ -1,3 +1,4 @@
+import ShareMeta from '../components/ShareMeta';
 import Head from 'next/head';
 import {useEffect,useRef,useState} from 'react';
 import {SiteNav,SiteFooter} from '../components/SiteNav';
@@ -31,6 +32,7 @@ export default function Home(){
   const booking=selected===0?'cooling':hero.service;
   return <div className="element-site">
     <Head><title>Fox Heat &amp; Air | Heating, cooling &amp; building maintenance</title><meta name="description" content="Heating, cooling, duct cleaning and building maintenance in Glenpool, Oklahoma. Explore the elements and schedule service with Fox Heat & Air."/><meta name="theme-color" content="#081210"/><link rel="icon" href="/icon.png"/><link rel="stylesheet" href="/field.css"/><link rel="stylesheet" href="/elements.css"/><link rel="stylesheet" href="/fox-arrival.css"/><script src="/fox-arrival-start.js" /><link rel="preload" as="image" href="/elements/air.webp"/></Head>
+    <ShareMeta title="Fox Heat & Air" description="Heating, cooling and building maintenance in Glenpool, Oklahoma."/>
     <FoxArrival/>
     <SiteNav/>
     <main>

@@ -3,9 +3,11 @@ html[data-fox-arrival] {overflow:hidden}
 html[data-fox-arrival] .fox-arrival{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;overflow:hidden;box-sizing:border-box;margin:0;padding:0;border:0;background:radial-gradient(ellipse at 57% 46%,#16342c 0,#0b1d18 39%,#06110e 74%);color:#f2faf5;isolation:isolate}
 .fox-arrival::backdrop{background:transparent}
 .fox-arrival-center{display:grid;place-items:center;gap:clamp(15px,3vh,32px);width:100%;padding-bottom:4vh}
-.fox-emblem{position:relative;width:min(51vw,53vh,530px);aspect-ratio:1;filter:drop-shadow(0 16px 45px #04100c99)}
+.fox-emblem{position:relative;width:min(51vw,53vh,530px);aspect-ratio:1}
 .fox-emblem img{width:100%;height:100%;display:block}
-.fox-emblem .fox-eye{position:absolute;left:56.222222%;top:44.666667%;width:20.444444%;height:17.777778%;pointer-events:none}
+.fox-eyelid{position:absolute;inset:44.661458% auto auto 56.119792%;width:20.833333%;height:18.489583%;background:url('/fox-wink-strip.webp') 0 0/1200% 100% no-repeat;opacity:0}
+.fox-arrival[data-ready] .fox-eyelid{animation:fox-wink .65s steps(11,end) .74s 1}
+@keyframes fox-wink{0%{opacity:1;background-position:0% 0}36%,54%{opacity:1;background-position:100% 0}100%{opacity:1;background-position:0% 0}}
 .fox-arrival-center p{margin:0;color:#f1f8ef;font:750 clamp(15px,1.6vw,22px)/1.25 Arial,sans-serif;letter-spacing:.20em}
 .fox-arrival-center p span{font-weight:400;letter-spacing:.17em}
 .fox-arrival-actions{position:absolute;inset:auto max(5vw,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) auto;display:flex;align-items:center;gap:8px}
