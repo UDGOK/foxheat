@@ -47,7 +47,7 @@ export default function Home(){
           </div>
           <div className="hero-console"><div role="group" aria-label="Choose an element" className="element-switch">{elements.map((e,i)=><button key={e.id} aria-pressed={selected===i} onClick={()=>select(i)} style={{'--ink':e.color}}>{e.name}</button>)}</div>
           <div className="comfort-settings"><label>Comfort dial <input aria-label="Comfort dial" type="range" min="0" max="1" value={Number(warm)} aria-valuetext={warm?'Heating':'Cooling'} onChange={e=>select(e.target.value==='1'?3:1)}/><b>{warm?'Heating':'Cooling'}</b></label><button aria-pressed={paused} onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button><FullscreenControl/></div></div>
-          <a className="scroll-cue" href="#cooling">Scroll through the elements ↓</a>
+          <div className="journey-controls"><a className="scroll-cue" href="#cooling">Scroll through the elements ↓</a><button className="flight-toggle" data-playing={playing} onClick={()=>setPlaying(!playing)}>{playing?'Pause tour':'Play guided tour'}</button></div>
         </section>
         {chapters.map((chapter,i)=>{
           const e=elements[chapter.element];
@@ -57,10 +57,9 @@ export default function Home(){
               <a className="down-link" href={i+1<chapters.length?'#'+chapters[i+1].id:'#all-services'}>{i+1<chapters.length?'Next · '+elements[chapters[i+1].element].name:'All Fox services'} ↓</a></div>
           </section>;
         })}
-        <button className="flight-toggle" data-playing={playing} onClick={()=>setPlaying(!playing)}>{playing?'Pause tour':'Play guided tour'}</button>
+        
       </div>
       <section id="all-services" className="service-index"><p className="place">Residential &amp; commercial</p><h2>How can we help?</h2><div>{catalog.map(s=><a key={s.id} id={['inspection','electrical'].includes(s.id)?s.id:undefined} href={'/services/'+s.id}>{s.title}<span>↗</span></a>)}</div></section>
     </main><SiteFooter/>
   </div>;
 }
-

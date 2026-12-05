@@ -71,3 +71,7 @@ body{margin:0;background:var(--night);color:var(--paper);font:16px/1.5 "Helvetic
   .flight-toggle[data-playing=true]{top:16px}
 }
 @media(max-width:700px){.element-site .flight-toggle{font:600 11px/1.4 Arial,sans-serif}}
+.journey-controls{position:absolute;right:5.5vw;bottom:7.4svh;display:flex;align-items:center;gap:20px}
+.journey-controls .scroll-cue,.journey-controls .flight-toggle:not([data-playing=true]){position:static}
+@media(max-width:700px){.journey-controls{left:6vw;right:6vw;bottom:20px;justify-content:space-between;gap:10px}.journey-controls .scroll-cue{max-width:48%}.journey-controls .flight-toggle{flex:none}}
+
