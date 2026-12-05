@@ -138,13 +138,46 @@ function form(action,r,contents,label='Save changes'){return `<form data-form="$
 const rowsOptions=rows=>rows.map(r=>[r.id,r.name]);
 function newJob(){if(!data.sites.length)return dialog('Request service',`<p>Add a service property before requesting work.</p>${manager()?button('Add property','site-form'):''}`);
  dialog('Request service',form('job',null,select('Property','site',rowsOptions(data.sites))+field('Work order title','title')+`<div class="two">${select('Service','category',data.categories)}${select('Priority','priority',data.priorities)}</div>`+field('Preferred visit date','preferred','','date',false)+area('Problem or scope of work','details'),'Submit request'));}
-function jobDetail(j){dialog(code(j)+' · '+j.title,`<div>${pill(j.status)} ${pill(j.priority)}</div><p class="facts">${e(site(j.site))} · ${e(j.category)}<br>${e(data.sites.find(s=>s.id===j.site)?.address)}<br>Preferred date: ${e(j.preferred||'No preference')}<br>Visit: ${e(j.day?dateText(j.day)+' · '+timeText(j.start)+' CT · '+j.duration+' min':'Awaiting dispatch')}<br>Technician: ${e(person(j.tech))}</p><p class="pre">${e(j.details)}</p><div class="actions">${manager()?button('Schedule visit','dispatch',j.id)+button('Edit order','edit-job',j.id):''}${button('Post update','progress',j.id,'primary')}${manager()?button('Create billing document','bill-job',j.id):''}</div><h3>Progress history</h3><div class="log">${[...j.history].reverse().map(h=>`<div><strong>${e(h.text)}</strong><div class="meta">${e(h.by)} · ${e(new Date(h.at).toLocaleString())}</div></div>`).join('')}</div>`);}
+let trip=null;
+function haltTrip(){if(trip){navigator.geolocation.clearWatch(trip.watch);clearTimeout(trip.timer);trip=null;}}
+function tripText(j){
+ if(!j.eta||j.status!=='Scheduled')return 'No current trip estimate.';
+ const last=new Date(j.eta.at),stamp=last.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+ if(Date.now()-last.getTime()>180000)return 'Update paused · Last signal '+stamp;
+ const arrival=new Date(last.getTime()+j.eta.minutes*60000);
+ return 'Approximate arrival '+arrival.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · Updated '+stamp;
+}
+function showTrip(j){const box=document.querySelector('[data-trip-order]');if(box?.dataset.tripOrder===j.id)box.textContent=tripText(j);}
+function shareTrip(j){
+ const s=data.sites.find(s=>s.id===j.site);
+ if(!s?.pin)return toast('Ask dispatch to set the property latitude and longitude first.');
+ if(!navigator.geolocation)return toast('Location is unavailable on this device.');
+ if(trip)return toast('Stop your current trip before starting another.');
+ const session={id:j.id,last:0,watch:0,busy:false};trip=session;
+ session.watch=navigator.geolocation.watchPosition(async pos=>{
+   if(trip!==session||session.busy||Date.now()-session.last<20000||pos.coords.accuracy>300)return;
+   session.busy=true;session.last=Date.now();
+   const rad=x=>x*Math.PI/180,lat=pos.coords.latitude,lon=pos.coords.longitude;
+   const h=Math.sin(rad(s.pin.lat-lat)/2)**2+Math.cos(rad(lat))*Math.cos(rad(s.pin.lat))*Math.sin(rad(s.pin.lon-lon)/2)**2;
+   const miles=7918*Math.asin(Math.sqrt(Math.min(1,h)));
+   const minutes=Math.min(1440,Math.max(1,Math.ceil(miles*1.3/30*60)));
+   try{const fresh=await api('command',{action:'trip-eta',data:{id:j.id,version:j.version,minutes}});if(trip===session){data=fresh;showTrip(data.jobs.find(x=>x.id===j.id));}}
+   catch(err){haltTrip();toast(err.message);}finally{session.busy=false;}
+ },err=>{haltTrip();toast(err.message||'Location access ended.');},{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
+ session.timer=setTimeout(()=>{haltTrip();toast('Trip sharing ended after two hours.');},7200000);
+ jobDetail(j);
+}
+setInterval(async()=>{const box=document.querySelector('[data-trip-order]');if(!box||!modal.open||document.hidden||!data)return;
+ try{const fresh=await api('workspace');const j=fresh.jobs.find(x=>x.id===box.dataset.tripOrder);if(j)showTrip(j);}catch{}},30000);
+window.addEventListener('pagehide',haltTrip);
+
+function jobDetail(j){dialog(code(j)+' · '+j.title,`<div>${pill(j.status)} ${pill(j.priority)}</div><p class="facts">${e(site(j.site))} · ${e(j.category)}<br>${e(data.sites.find(s=>s.id===j.site)?.address)}<br>Preferred date: ${e(j.preferred||'No preference')}<br>Visit: ${e(j.day?dateText(j.day)+' · '+timeText(j.start)+' CT · '+j.duration+' min':'Awaiting dispatch')}<br>Technician: ${e(person(j.tech))}</p><p class="pre">${e(j.details)}</p><p data-trip-order="${e(j.id)}">${e(tripText(j))}</p>${data.me.role==='Technician'&&j.tech===data.me.id&&j.status==='Scheduled'?button(trip?.id===j.id?'Stop sharing ETA':'Share trip ETA',trip?.id===j.id?'trip-stop':'trip-start',j.id):''}<div class="actions">${manager()?button('Schedule visit','dispatch',j.id)+button('Edit order','edit-job',j.id):''}${button('Post update','progress',j.id,'primary')}${manager()?button('Create billing document','bill-job',j.id):''}</div><h3>Progress history</h3><div class="log">${[...j.history].reverse().map(h=>`<div><strong>${e(h.text)}</strong><div class="meta">${e(h.by)} · ${e(new Date(h.at).toLocaleString())}</div></div>`).join('')}</div>`);}
 function jobForm(action,j){if(action==='dispatch'){const techs=data.people.filter(p=>p.role==='Technician'&&p.active);if(!techs.length)return dialog('Schedule visit',`<p>Add an active technician first.</p>${button('Add person','account-form')}`);
  return dialog('Schedule visit',form('dispatch',j,select('Technician','tech',rowsOptions(techs),j.tech)+field('Visit date','day',j.day||j.preferred||centralDay(),'date')+`<div class="two">${field('Start time (CT)','start',j.start||'08:00','time')}${field('Duration (minutes)','duration',j.duration,'number',true,'min="15" max="720"')}</div>`,'Confirm visit'));}
  if(action==='edit-job')return dialog('Edit work order',form('progress',j,field('Title','title',j.title)+select('Category','category',data.categories,j.category)+select('Priority','priority',data.priorities,j.priority)+area('Description','details',j.details)));
  const choices=manager()?data.statuses:client()?[j.status,...(['Requested','Scheduled'].includes(j.status)?['Cancelled']:[])]:[j.status,...(['Complete','Cancelled'].includes(j.status)?[]:['On site','Waiting on parts','Complete'])];
  dialog('Post progress update',form('progress',j,select('Status','status',[...new Set(choices)],j.status)+area('Update visible to the client','note'),'Post update'));}
-function propertyForm(s){const clients=data.people.filter(p=>p.role==='Client'&&(p.active||s?.client===p.id));if(!clients.length)return dialog('Add property',`<p>Create a client account first.</p>${button('Add client','account-form')}`);dialog(s?'Edit property':'Add property',form('site',s,(s?`<p>${e(person(s.client))}</p>`:select('Client','client',rowsOptions(clients)))+field('Property name','name',s?.name)+field('Service address','address',s?.address)+field('Site contact / phone','contact',s?.contact,'text',false)+area('Equipment register · unit, model, serial, location','equipment',s?.equipment)));}
+function propertyForm(s){const clients=data.people.filter(p=>p.role==='Client'&&(p.active||s?.client===p.id));if(!clients.length)return dialog('Add property',`<p>Create a client account first.</p>${button('Add client','account-form')}`);dialog(s?'Edit property':'Add property',form('site',s,(s?`<p>${e(person(s.client))}</p>`:select('Client','client',rowsOptions(clients)))+field('Property name','name',s?.name)+field('Service address','address',s?.address)+field('Destination latitude (optional)','latitude',s?.pin?.lat??'','number',false,'step="any" min="-90" max="90"')+field('Destination longitude (optional)','longitude',s?.pin?.lon??'','number',false,'step="any" min="-180" max="180"')+field('Site contact / phone','contact',s?.contact,'text',false)+area('Equipment register · unit, model, serial, location','equipment',s?.equipment)));}
 function propertyDetail(s){const jobs=data.jobs.filter(j=>j.site===s.id);dialog(s.name,`<p class="facts">${e(s.address)}<br>${e(s.contact)}</p><h3>Equipment register</h3><p class="pre">${e(s.equipment||'No equipment recorded.')}</p>${manager()?button('Edit property','site-form',s.id):''}<h3>Work history</h3>${jobs.map(j=>jobRow(j)).join('')||empty('No service history.')}`);}
 function planForm(p){if(!data.sites.length)return dialog('New maintenance plan',`<p>Add a property first.</p>${button('Add property','site-form')}`);dialog(p?'Edit maintenance plan':'New maintenance plan',form('plan',p,(p?`<p>${e(site(p.site))}</p>`:select('Property','site',rowsOptions(data.sites)))+field('Task name','title',p?.title)+select('Service category','category',data.categories,p?.category||'Building maintenance')+`<div class="two">${field('Next due date','due',p?.due||centralDay(),'date')}${field('Repeat every (days)','interval',p?.interval||90,'number',true,'min="1" max="730"')}</div>`+area('Maintenance checklist','details',p?.details)+select('Plan status','active',[['true','Active'],['false','Paused']],String(p?.active??true))));}
 function accountForm(p,assign=false){dialog(p?'Edit person':assign?'Assign client email':'Add person',form('account',p,field('Full name / company','name',p?.name)+field('Email','email',p?.email,'email')+(p?`<p>${e(p.role)}</p>`:select('Access role','role',assign?['Client']:['Client','Technician','Manager']))+field(p?'Set new password (optional)':'Initial password','password','','password',false,'minlength="12" maxlength="128" autocomplete="new-password"')+(!p?'<p class="meta">For a client, leave the password empty so they can choose one after email verification. Staff require an initial password.</p>':'')+select('Account status','active',[['true','Active'],['false','Disabled']],String(p?.active??true))));}
@@ -175,7 +208,10 @@ async function act(a,id,el){const j=data?.jobs.find(x=>x.id===id),b=data?.bills.
    return dialog(person(id)+' · Next 7 days',visits.map(j=>record('job-detail',j.id,dateText(j.day)+' · '+timeText(j.start),j.title+' · '+site(j.site),j.status,'Schedule')).join('')||empty('No scheduled visits.'));
  }
  case 'profile':dialog('Account',`<p>${e(data.me.name)} · ${e(data.me.email)}</p>`+form('password',null,field('Current password','oldPassword','','password')+field('New password','password','','password',true,'minlength="12" maxlength="128"'),'Change password')+button('Sign out','logout'));return;
- case 'logout':await api('logout',{});modal.close();data=null;page='Overview';login();return;
+ case 'trip-start':return dialog('Share trip ETA?', '<p>Your iPhone estimates travel time to this property while this page is open. The client and dispatch see the estimated arrival. Only the estimate leaves your device. It uses distance and an assumed travel speed.</p>'+button('Start sharing ETA','trip-confirm',id,'primary'));
+ case 'trip-confirm':return shareTrip(j);
+ case 'trip-stop':haltTrip();data=await api('command',{action:'trip-eta',data:{id,version:j.version,stop:true}});return jobDetail(data.jobs.find(x=>x.id===id));
+ case 'logout':haltTrip();await api('logout',{});modal.close();data=null;page='Overview';login();return;
  case 'new-job':return newJob();case 'job-detail':return jobDetail(j);case 'dispatch':case 'progress':case 'edit-job':return jobForm(a,j);
  case 'site-form':return propertyForm(s);case 'site-detail':return propertyDetail(s);
  case 'plan-form':return planForm(p);
