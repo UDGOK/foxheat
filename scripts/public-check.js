@@ -9,18 +9,19 @@ async function main(){
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       const r=await page.goto(origin);assert.equal(r.status(),200);
       await page.getByRole('heading',{name:/Follow.*air/i}).waitFor();
-      for (const mode of ['Heating','Cooling']) {
-        await page.getByRole('button',{name:mode,exact:true}).click();
-        assert.equal(await page.getByRole('link',{name:/Schedule service/}).getAttribute('href'),'/desk.html?service='+mode.toLowerCase());
+      for(const [element,service] of [['Fire','heating'],['Cold','cooling']]){
+        await page.getByRole('button',{name:element,exact:true}).click();
+        assert.equal(await page.locator('.opening .book').getAttribute('href'),'/desk.html?service='+service);
       }
-      await page.getByRole('link',{name:/Explore services/}).click();
-      for (const id of ['cooling','heating','maintenance','plumbing','electrical','inspection']) {
-        const chapter=page.locator('#'+id);
+      await page.locator('.scroll-cue').click();
+      for(const [chapterId,service] of [['cooling','cooling'],['gas','heating'],['heating','heating'],['maintenance','maintenance'],['plumbing','plumbing'],['duct-cleaning','duct-cleaning']]){
+        const chapter=page.locator('#'+chapterId);
         await chapter.scrollIntoViewIfNeeded();
-        assert.equal(await chapter.getByRole('link',{name:/Request service/}).getAttribute('href'),'/desk.html?service='+id);
+        assert.equal(await chapter.getByRole('link',{name:/Request service/}).getAttribute('href'),'/desk.html?service='+service);
       }
-      await page.getByRole('link',{name:/Back to the entrance/}).click();
-      await page.getByRole('link',{name:/Client login/}).click();
+      await page.locator('footer').getByRole('link',{name:/Owner \/ manager login/}).click();
+      await page.getByRole('heading',{name:'Owner / manager login'}).waitFor();
+      await page.goto(origin+'/desk.html');
       await page.getByRole('heading',{name:'Welcome back'}).waitFor();
       await page.locator('.herofox').evaluate(im=>im.decode());
       assert.ok(await page.locator('.herofox').evaluate(im=>im.naturalWidth>0));
@@ -34,4 +35,3 @@ async function main(){
   }finally{await browser.close();}
 }
 main().catch(err=>{console.error(err.message);process.exitCode=1;});
-

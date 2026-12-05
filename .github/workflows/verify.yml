@@ -58,6 +58,29 @@ jobs:
           node scripts/smoke.js || { tail -80 /tmp/fox-gateway.log; exit 1; }
           node scripts/lifecycle.js
 
+
+      - name: Verify the portal through HTTPS to a separate Strapi CMS schema
+        run: |
+          export FOX_TEST_INBOX="$RUNNER_TEMP/fox-proxy-inbox.json"
+          export FOX_EMAIL_FROM="Fox QA <qa@example.test>"
+          export RESEND_API_KEY=ci-isolated-transport
+          export DATABASE_SCHEMA=fox_cms FOX_RECORD_SCHEMA=public FOX_EXTERNAL_SCHEDULER=true
+          export FOX_CMS_ADMIN_EMAIL=cms-admin@example.test FOX_CMS_INITIAL_PASSWORD="$(openssl rand -hex 24)"
+          PGPASSWORD="$DATABASE_PASSWORD" psql -h "$DATABASE_HOST" -U "$DATABASE_USERNAME" -d "$DATABASE_NAME" -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA fox_cms'
+          export PORT=1444
+          NODE_OPTIONS="--require=$PWD/tests/ci-mail.cjs" node node_modules/@strapi/strapi/bin/strapi.js start > /tmp/fox-cms.log 2>&1 &
+          cms=$!
+          cert="$RUNNER_TEMP/fox-strapi.crt"
+          key="$RUNNER_TEMP/fox-strapi.key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1" -keyout "$key" -out "$cert" 2>/dev/null
+          node tests/strapi-tls.cjs "$cert" "$key" &
+          tls=$!
+          STRAPI_URL=https://127.0.0.1:4443 NODE_EXTRA_CA_CERTS="$cert" node tests/http-gateway.cjs > /tmp/fox-proxy.log 2>&1 &
+          proxy=$!
+          trap 'kill "$cms" "$tls" "$proxy" 2>/dev/null || true' EXIT
+          TEST_ORIGIN=http://127.0.0.1:4175 node scripts/smoke.js || { tail -60 /tmp/fox-cms.log; tail -20 /tmp/fox-proxy.log; exit 1; }
+          TEST_ORIGIN=http://127.0.0.1:4175 node scripts/lifecycle.js
+
   mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 8

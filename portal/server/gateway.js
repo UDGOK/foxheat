@@ -16,12 +16,11 @@ module.exports=async(req,res)=>{
   try {
     const url=new URL('/api/fox/'+action,process.env.STRAPI_URL);
     if(url.protocol!=='https:')throw new Error('HTTPS origin required');
-    const reply=await fetch(url,{method:req.method,redirect:'error',signal:AbortSignal.timeout(20000),
+    const reply=await fetch(url,{method:req.method,redirect:'error',signal:AbortSignal.timeout(85000),
       headers:{'Content-Type':'application/json','X-Fox-Portal':'service-desk',Cookie:req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('fox_session='))||''},
       body:req.method==='GET'?undefined:typeof req.body==='string'?req.body:JSON.stringify(req.body||{})});
-    if(!reply.headers.get('content-type')?.includes('application/json'))return res.status(502).json({error:'Check the Strapi backend URL.'});
+    if(!reply.headers.get('content-type')?.includes('application/json'))return res.status(502).json({error:'Fox is still connecting to its service backend. Please retry shortly.'});
     const cookie=reply.headers.get('set-cookie');if(cookie)res.setHeader('Set-Cookie',cookie);
     return res.status(reply.status).json(await reply.json());
   }catch{return res.status(502).json({error:'The service desk could not reach Strapi. Please try again.'});}
 };
-

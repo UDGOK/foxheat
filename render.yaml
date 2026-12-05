@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: foxheat-strapi
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    startCommand: npm start
+    healthCheckPath: /_health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: NODE_ENV
+        value: production
+      - key: STRAPI_TELEMETRY_DISABLED
+        value: "true"
+      - key: DATABASE_CLIENT
+        value: postgres
+      - key: DATABASE_SCHEMA
+        value: fox_cms
+      - key: FOX_RECORD_SCHEMA
+        value: public
+      - key: FOX_EXTERNAL_SCHEDULER
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: FOX_SESSION_SECRET
+        sync: false
+      - key: FOX_CMS_ADMIN_EMAIL
+        sync: false
+      - key: FOX_NEON_AUTH_URL
+        sync: false
+      - key: FOX_PORTAL_ORIGIN
+        sync: false
+      - key: FOX_CMS_INITIAL_PASSWORD
+        generateValue: true
+      - key: APP_KEYS
+        generateValue: true
+      - key: ADMIN_JWT_SECRET
+        generateValue: true
+      - key: API_TOKEN_SALT
+        generateValue: true
+      - key: TRANSFER_TOKEN_SALT
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true

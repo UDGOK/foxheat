@@ -6,8 +6,6 @@ html[data-fox-arrival] .fox-arrival{position:fixed;inset:0;z-index:10000;display
 .fox-emblem{position:relative;width:min(51vw,53vh,530px);aspect-ratio:1}
 .fox-emblem img{width:100%;height:100%;display:block}
 .fox-eyelid{position:absolute;inset:44.661458% auto auto 56.119792%;width:20.833333%;height:18.489583%;background:url('/fox-wink-strip.webp') 0 0/1200% 100% no-repeat;opacity:0}
-.fox-arrival[data-ready] .fox-eyelid{animation:fox-wink .65s steps(11,end) .74s 1}
-@keyframes fox-wink{0%{opacity:1;background-position:0% 0}36%,54%{opacity:1;background-position:100% 0}100%{opacity:1;background-position:0% 0}}
 .fox-arrival-center p{margin:0;color:#f1f8ef;font:750 clamp(15px,1.6vw,22px)/1.25 Arial,sans-serif;letter-spacing:.20em}
 .fox-arrival-center p span{font-weight:400;letter-spacing:.17em}
 .fox-arrival-actions{position:absolute;inset:auto max(5vw,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) auto;display:flex;align-items:center;gap:8px}
