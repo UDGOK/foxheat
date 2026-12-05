@@ -4,6 +4,7 @@ const {execFileSync}=require('node:child_process'),{randomUUID}=require('node:cr
 const {chromium}=require('playwright-core'),{PNG}=require('pngjs'),decode=require('jsqr');
 const {sqliteStore}=require('./local'),{hash}=require('../lib/service');
 async function main(){
+ if(fs.existsSync('.env'))process.loadEnvFile('.env');
  const origin='http://127.0.0.1:4173',tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fox-print-'));
  const store=sqliteStore('.tmp/local.sqlite'),pw=randomUUID(),id=randomUUID;
  const customer=id(),alt=id(),site=id(),job=id(),invoice=id(),estimate=id(),quote=id(),agreement=id(),plan=id(),longInvoice=id();
@@ -87,6 +88,50 @@ async function main(){
    assert.ok(qrPage>=pages-1);
    execFileSync('pdftoppm',['-f',String(qrPage),'-l',String(qrPage),'-singlefile','-r','150','-png',longPath,path.join(tmp,'long-last')]);
    assert.equal(scan(fs.readFileSync(path.join(tmp,'long-last.png'))),'https://www.okheatair.com/desk.html#doc/invoice/'+longInvoice);
+   const staff=await browser.newContext({viewport:{width:390,height:844},permissions:['geolocation'],geolocation:{latitude:35.955,longitude:-96.009,accuracy:12}});
+   const staffPage=await staff.newPage();
+   await staffPage.goto(origin+'/desk.html?workOrder='+job);
+   await staffPage.getByLabel('Email address').fill(process.env.FOX_MANAGER_EMAIL);
+   await staffPage.getByLabel('Password',{exact:true}).fill(process.env.FOX_MANAGER_PASSWORD);
+   await staffPage.getByRole('button',{name:'Sign in',exact:true}).click();
+   await staffPage.getByRole('button',{name:'Service photos & videos'}).click();
+   const form=staffPage.locator('.media-form');
+   const raw=new PNG({width:77,height:55});raw.data.fill(235);
+   await form.locator('[type=file]').setInputFiles({name:'coil.png',mimeType:'image/png',buffer:PNG.sync.write(raw)});
+   await form.getByLabel('Equipment or area').fill('Rooftop unit 2');
+   await form.getByLabel('Findings or work completed').fill('Coil fins cleaned');
+   await form.getByLabel('Service stage').selectOption('After service');
+   await form.getByRole('button',{name:'Add device location stamp'}).click();
+   await form.getByText(/35.95500/).waitFor();
+   await form.getByLabel('Include in customer closeout').check();await form.getByLabel('Include with invoices').check();
+   await form.getByRole('button',{name:'Upload attachment'}).click();
+   await staffPage.locator('.media-record').getByText('Coil fins cleaned').waitFor();
+   const video=await staffPage.evaluate(async()=>{
+     const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d'),stream=c.captureStream(10);
+     const recorder=new MediaRecorder(stream,{mimeType:'video/webm'}),parts=[];
+     const done=new Promise(resolve=>{recorder.ondataavailable=e=>parts.push(e.data);recorder.onstop=async()=>resolve(Array.from(new Uint8Array(await new Blob(parts).arrayBuffer())));});
+     recorder.start();for(let i=0;i<4;i++){ctx.fillStyle=i%2?'red':'blue';ctx.fillRect(0,0,64,64);await new Promise(r=>setTimeout(r,120));}recorder.stop();stream.getTracks().forEach(t=>t.stop());return done;
+   });
+   await form.locator('[type=file]').setInputFiles({name:'operation.webm',mimeType:'video/webm',buffer:Buffer.from(video)});
+   await form.getByLabel('Equipment or area').fill('Rooftop unit 2');await form.getByLabel('Findings or work completed').fill('Fan running test');
+   await form.getByLabel('Service stage').selectOption('Test results');await form.getByLabel('Include in customer closeout').check();
+   await form.getByRole('button',{name:'Upload attachment'}).click();await staffPage.locator('.media-record').getByText('Fan running test').waitFor();
+   for(const [kind,key] of [['closeout',job],['invoice',invoice]]){
+     await page.goto(origin+'/desk.html#doc/'+kind+'/'+key);
+     await page.locator('.media-entry img').waitFor();
+     assert.ok(await page.locator('.geo-stamp').first().innerText().then(t=>t.includes('35.95500')&&t.includes('12 m')));
+     const saved=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF'}).click();
+     const pathPdf=path.join(tmp,'evidence-'+kind+'.pdf');await (await saved).saveAs(pathPdf);
+     const text=execFileSync('pdftotext',[pathPdf,'-'],{encoding:'utf8'});
+     assert.ok(text.includes('Coil fins cleaned')&&text.includes('35.95500'));
+     assert.match(execFileSync('pdfimages',['-list',pathPdf],{encoding:'utf8'}),/image\s+77\s+55/);
+     assert.equal(text.includes('Fan running test'),kind==='closeout');
+     if(kind==='closeout'){
+       await page.getByRole('button',{name:'Play service video'}).click();
+       await page.waitForFunction(()=>document.querySelector('.media-entry video')?.readyState>=2);
+     }
+   }
+   await staff.close();
    await page.goto(origin+'/desk.html');await page.locator('.client-standard .client-summary').waitFor();
    assert.match(await page.locator('.client-summary').innerText(),/260\.00/);
    const otherPage=await browser.newPage();await otherPage.goto(origin+'/desk.html'+hash);await signin(otherPage,other);

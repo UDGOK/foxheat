@@ -63,6 +63,21 @@ async function main(){
   assert.equal(current.jobs.filter(j=>j.occurrence?.startsWith(plan.id+'/')).length,1);
   const work=(operation,data,cookie=manager,expected=200)=>request('field',{operation,data:{requestId:crypto.randomUUID(),...data}},cookie,expected);
   await work('view',{},'',401);
+  const mid='wm-'+crypto.randomUUID();
+  const media=(action,opts={},cookie=manager,status=200)=>work('work-media',{action,id:mid,job:job.id,...opts},cookie,status);
+  const bytes=Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(384*1024)]),first=bytes.subarray(0,-3).toString('base64'),last=bytes.subarray(-3).toString('base64');
+  const meta={mime:'image/jpeg',size:bytes.length,area:'QA unit',phase:'Diagnosis',caption:'QA inspection'};
+  await media('begin',meta,A.cookie,403);await media('begin',meta,U.cookie,403);
+  await media('begin',meta,T.cookie);await media('finish',{},T.cookie,409);
+  await media('part',{index:0,bytes:first},T.cookie);await media('part',{index:0,bytes:first},T.cookie);
+  await media('part',{index:1,bytes:last},T.cookie);await media('finish',{},T.cookie);
+  assert.equal((await media('list',{},A.cookie)).data.items.length,0);
+  await media('read',{index:0},A.cookie,404);await media('read',{index:0},B.cookie,403);
+  await media('share',{version:1,closeout:true,invoice:false});
+  assert.equal((await media('list',{for:'invoice'},A.cookie)).data.items.length,0);
+  assert.equal((await media('list',{for:'closeout'},A.cookie)).data.items[0].id,mid);
+  assert.equal((await media('read',{index:1},A.cookie)).data.bytes,last);
+
   const linked=await work('link-property-email',{mode:'new',email:A.email.toUpperCase(),expectedClient:A.id,name:'QA additional property '+tag,address:'QA additional address'});
   assert.ok((await request('workspace',null,A.cookie)).data.sites.some(s=>s.id===linked.data.siteId));
   assert.ok(!(await request('workspace',null,B.cookie)).data.sites.some(s=>s.id===linked.data.siteId));

@@ -1,0 +1,9 @@
+.media-form{display:grid;gap:10px}.media-form label,.media-record label{display:block}
+.media-form input[type=checkbox],.media-record input[type=checkbox]{width:auto;min-height:auto}
+.media-form textarea{width:100%}.media-record{padding:14px 0;border-top:1px solid #bacacc}
+.media-record small,.media-credit,.geo-stamp{color:#405b65}
+.evidence-photo,.media-entry video,.media-record video{display:block;max-width:100%;max-height:360px;object-fit:contain;margin:6px 0}
+.media-entry{margin:12px 0 22px;padding:10px 0;border-top:1px solid #b5c8ca;break-inside:avoid}
+.media-entry p{margin:4px 0}.geo-stamp,.media-credit,.print-video{font-size:12px}
+.print-video{display:none}
+@media print{.media-entry video,.media-entry button,.media-entry a{display:none}.print-video{display:block}.evidence-photo{max-height:2.55in}}

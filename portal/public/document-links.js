@@ -1,6 +1,6 @@
 'use strict';
 (function(){
-  const kinds=new Set(['invoice','estimate','work-order','quote','agreement','plan','statement']);
+  const kinds=new Set(['invoice','estimate','work-order','closeout','quote','agreement','plan','statement']);
   const idOK=id=>typeof id==='string'&&/^[a-z0-9_-]{1,120}$/i.test(id);
   function key(kind,id){return kinds.has(kind)&&idOK(id)?kind+'/'+id:null;}
   function parse(hash){

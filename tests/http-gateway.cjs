@@ -8,7 +8,7 @@ http.createServer(async(req,res)=>{
     res.status=function(code){this.statusCode=code;return this;};
     res.json=function(body){this.setHeader('Content-Type','application/json');this.end(JSON.stringify(body));};
     const m=/^\/api\/fox\/([a-z]+)$/.exec(url.pathname);
-    if(m){let body='';for await(const chunk of req){body+=chunk;if(body.length>100000)return res.status(413).end();}
+    if(m){let body='';for await(const chunk of req){body+=chunk;if(body.length>(m[1]==='field'?720000:100000))return res.status(413).end();}
       req.body=body?JSON.parse(body):undefined;req.query={action:m[1]};return await gateway(req,res);}
     if(url.pathname==='/api/maintenance')return await cron(req,res);
     const f=path.join(root,url.pathname==='/'?'desk.html':url.pathname.slice(1));

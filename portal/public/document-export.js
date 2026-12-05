@@ -108,6 +108,25 @@ window.FoxExport=(()=>{
       else if(el.matches('.row,.total')){await room(36);for(const n of el.children)await paragraph(n.textContent,el.matches('.total')&&n.matches('b')?20:11,n.matches('strong,b')?bold:regular,n.matches('small,.label')?muted:ink);y+=4;}
       else if(el.matches('.numbers')){for(const n of el.children)await paragraph(n.textContent,10);y+=3;}
       else if(el.matches('p,small'))await paragraph(el.textContent,10,regular,muted);
+      else if(el.matches('.media-entry')){
+        const img=el.querySelector('.evidence-photo');
+        const photo=img?await doc.embedJpg(img.src):null;
+        const scale=photo?Math.min(available/photo.width,185/photo.height):0;
+        await room(photo?Math.ceil(photo.height*scale)+100:110);
+        await paragraph(el.querySelector('figcaption strong').textContent,12,bold);
+        await paragraph(el.querySelector('figcaption p').textContent,11);
+        if(photo){
+          const height=photo.height*scale;
+          await room(height+40);page.drawImage(photo,{x:M,y:H-y-height,width:photo.width*scale,height});y+=height+6;
+        }else{
+          await room(32);const label='Open signed-in portal to play video';
+          await put(label,M,y,11,bold,accent);
+          const link=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[M,H-y-14,M+width(label,bold,11),H-y+2],Border:[0,0,0],A:{S:'URI',URI:PDFLib.PDFString.of(portal)}}));
+          page.node.addAnnot(link);y+=18;
+        }
+        await paragraph(el.querySelector('.media-credit').textContent,9,regular,muted);
+        await paragraph(el.querySelector('.geo-stamp').textContent,9,regular,muted);y+=8;
+      }
       else if(el.matches('svg.signature')){
         await room(62);
         const coords=el.querySelector('path')?.getAttribute('d')?.matchAll(/([ML])([\d.]+) ([\d.]+)/g)||[];
