@@ -6,7 +6,7 @@ const {sqliteStore}=require('./local'),{hash}=require('../lib/service');
 async function main(){
  const origin='http://127.0.0.1:4173',tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fox-print-'));
  const store=sqliteStore('.tmp/local.sqlite'),pw=randomUUID(),id=randomUUID;
- const customer=id(),alt=id(),site=id(),job=id(),invoice=id(),estimate=id(),quote=id(),agreement=id();
+ const customer=id(),alt=id(),site=id(),job=id(),invoice=id(),estimate=id(),quote=id(),agreement=id(),plan=id(),longInvoice=id();
  const email='document-'+customer+'@example.test',other='other-'+alt+'@example.test';
  const hashed=await hash(pw);
  await store.transaction(rows=>{
@@ -14,6 +14,8 @@ async function main(){
    rows.push({id:site,kind:'site',client:customer,name:'QA house',address:'Example service address'},
      {id:job,kind:'job',title:'QA cooling visit',site,client:customer,number:1042,status:'Requested',priority:'Routine',history:[]},
      ...[[invoice,'Invoice'],[estimate,'Estimate']].map(([key,type])=>({id:key,kind:'bill',type,job,client:customer,number:1042,lines:[{description:'Service visit',qty:1,cents:33500}],subtotal:33500,taxCents:0,total:33500,payments:type==='Invoice'?[{cents:7500,at:'2027-06-15',reference:'QA credit'}]:[],due:'2027-06-30',link:type==='Invoice'?'https://square.link/u/qa-example':''})),
+     {id:plan,kind:'plan',client:customer,site,title:'QA seasonal tune-up',category:'Heating & air',interval:90,due:'2027-04-01',active:true,details:'Inspect equipment.'},
+     {id:longInvoice,kind:'bill',type:'Invoice',job,client:customer,number:1043,lines:Array.from({length:90},(_,i)=>({description:'Inspection item '+(i+1),qty:1,cents:100})),subtotal:9000,taxCents:0,total:9000,payments:[{cents:9000,reference:'QA',at:'2027-01-01'}],due:'2027-04-01'},
      {id:quote,kind:'offer',site,job,client:customer,choices:['Good','Better','Best'].map((tier,i)=>({tier,cents:10000*(i+1),item:'Repair option'})),apr:0,months:12},
      {id:agreement,kind:'agreement',site,job,client:customer,name:'QA agreement',active:true,nextVisit:'2027-04-01',nextBill:'2027-03-01',renew:'2027-12-31',amount:2400,billMonths:1,visitMonths:6,start:'09:00',duration:60});
  });store.db.close();
@@ -28,7 +30,7 @@ async function main(){
    await page.getByRole('link',{name:'Pay invoice'}).waitFor();
    assert.equal(await page.getByRole('link',{name:'Pay invoice'}).getAttribute('href'),'https://square.link/u/qa-example');
    assert.match(await page.locator('.total').innerText(),/260\.00/);
-   for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate'],['statement',customer,'Account statement']]){
+   for(const [kind,key,title] of [['invoice',invoice,'Invoice'],['work-order',job,'Work order'],['quote',quote,'Service quote'],['agreement',agreement,'Maintenance agreement'],['estimate',estimate,'Service estimate'],['statement',customer,'Account statement'],['plan',plan,'Maintenance plan']]){
      await page.goto(origin+'/desk.html#doc/'+kind+'/'+key);
      await page.getByRole('heading',{name:new RegExp('^'+title+'$','i'),level:1}).waitFor();
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -65,6 +67,15 @@ async function main(){
        assert.equal(scan(fs.readFileSync(path.join(tmp,'paper.png'))),want);
      }
    }
+   await page.goto(origin+'/document.html#doc/invoice/'+longInvoice);
+   const longDownload=page.waitForEvent('download');
+   await page.getByRole('button',{name:'Download PDF'}).click();
+   const longPath=path.join(tmp,'long.pdf');await (await longDownload).saveAs(longPath);
+   const pages=Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo',[longPath],{encoding:'utf8'}))[1]);
+   assert.ok(pages>=3);const contents=execFileSync('pdftotext',[longPath,'-'],{encoding:'utf8'});
+   for(let i=1;i<=90;i++)assert.ok(contents.includes('Inspection item '+i));
+   execFileSync('pdftoppm',['-f',String(pages),'-l',String(pages),'-singlefile','-r','150','-png',longPath,path.join(tmp,'long-last')]);
+   assert.equal(scan(fs.readFileSync(path.join(tmp,'long-last.png'))),'https://www.okheatair.com/desk.html#doc/invoice/'+longInvoice);
    await page.goto(origin+'/desk.html');await page.locator('.client-standard .client-summary').waitFor();
    assert.match(await page.locator('.client-summary').innerText(),/260\.00/);
    const otherPage=await browser.newPage();await otherPage.goto(origin+'/desk.html'+hash);await signin(otherPage,other);

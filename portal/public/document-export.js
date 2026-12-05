@@ -132,11 +132,15 @@ window.FoxExport=(()=>{
     save.onclick=()=>download(file,fileName);
     email.onclick=async()=>{
       if(navigator.canShare?.({files:[file]})){
-        try{await navigator.share({files:[file],title:'Fox Heat & Air - '+tag});return;}
-        catch(err){if(err.name==='AbortError')return;}
+        try{status.textContent='Choose Mail in the share sheet to send the attached PDF.';await navigator.share({files:[file],title:'Fox Heat & Air - '+tag});return;}
+        catch(err){if(err.name==='AbortError'){status.textContent='';return;}}
       }
       download(draft(bytes,tag,name,fileName,portal),'Fox-'+tag+'.eml');
-      status.textContent='Email draft downloaded with the PDF attached. Open it in your mail app, choose a recipient, and send.';
+      status.textContent='Open the downloaded email draft to send the attached PDF. Or ';
+      const compose=document.createElement('a');
+      compose.href='mailto:?subject='+encodeURIComponent('Fox Heat & Air - '+tag)+'&body='+encodeURIComponent('View '+name.toLowerCase()+' '+tag+' in the Fox portal: '+portal);
+      compose.textContent='compose an email with the secure portal link';
+      status.append(compose,'.');
     };
   }
   return {prepare};
