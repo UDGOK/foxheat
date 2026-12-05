@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "node -e \"require('node:fs').accessSync('public/index.html')\""
+    "build": "node verify-release.js"
   },
   "dependencies": {
     "knex": "^3.1.0",
