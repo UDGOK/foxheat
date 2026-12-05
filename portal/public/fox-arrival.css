@@ -20,3 +20,4 @@ html[data-fox-arrival] .fox-arrival{position:fixed;inset:0;z-index:10000;display
 @keyframes fox-reveal{to{opacity:0}}
 @media(max-width:700px){.fox-emblem{width:min(72vw,50dvh)}.fox-arrival-actions{left:0;right:0;justify-content:center}.element-site .comfort-settings{flex-wrap:wrap;row-gap:1px}}
 @media(prefers-reduced-motion:reduce){html[data-fox-arrival] .fox-arrival{display:none}}
+.element-site .element-stage[data-element="air"] .material-plate{background-image:url('/elements/air.webp')}
