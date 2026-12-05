@@ -38,6 +38,9 @@ test('dispatch, access boundaries, recurring visits, payments, revocation and du
  const estimate=(await ok(cmd(mgr,'bill',{...draft,type:'Estimate'}))).bills.at(-1);
  assert.equal((await cmd(users.B.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'})).status,403);
  await ok(cmd(users.A.cookie,'decision',{id:estimate.id,version:1,decision:'Approved'}));
+ const converted=await ok(cmd(mgr,'convert',{id:estimate.id,version:2,due:'2027-02-01'}));
+ const linked=converted.bills.find(b=>b.estimateId===estimate.id);assert.equal(linked.total,estimate.total);
+ assert.equal((await cmd(mgr,'convert',{id:estimate.id,version:3,due:'2027-02-01'})).status,409);
  await ok(cmd(mgr,'plan',{site:sites.A,title:'Filter change',category:'Building maintenance',due:today(),interval:30}));
  await service.maintenance();await service.maintenance();
  const after=await ok(call('workspace',{},mgr));assert.equal(after.jobs.filter(j=>j.occurrence).length,1);assert.ok(after.plans[0].due>today());

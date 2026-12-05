@@ -6,7 +6,25 @@ jobs:
   service:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fox_ci
+          POSTGRES_USER: fox_ci
+          POSTGRES_PASSWORD: ci_disposable_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fox_ci -d fox_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      DATABASE_CLIENT: postgres
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: fox_ci
+      DATABASE_USERNAME: fox_ci
+      DATABASE_PASSWORD: ci_disposable_password
       NODE_ENV: test
       STRAPI_TELEMETRY_DISABLED: "true"
     steps:
