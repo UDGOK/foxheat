@@ -66,6 +66,7 @@ async function journey(browser,width,height,name){
     const nav=page.getByRole('navigation',{name:'Main navigation'});
     await nav.getByRole('link',{name:'Services',exact:true}).click();
     await page.getByRole('button',{name:'Next service'}).click();
+    await page.getByRole('heading',{name:'Heating installation & repair',exact:true}).waitFor();
     await page.getByRole('link',{name:/Explore this service/}).click();
     assert.equal(new URL(page.url()).pathname,'/services/heating');
     await fits();

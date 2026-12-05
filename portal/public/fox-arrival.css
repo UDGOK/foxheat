@@ -14,6 +14,7 @@ html[data-fox-arrival] .fox-arrival{position:fixed;inset:0;z-index:10000;display
 .fox-arrival-actions span,.fox-screen-note{position:absolute;bottom:100%;right:0;font-size:13px;background:#10271f;color:#fff;width:max-content;max-width:80vw;padding:4px 8px}
 .fox-arrival[data-ready] .fox-arrival-center{animation:fox-emerge .64s cubic-bezier(.2,.72,.2,1) both}
 .fox-arrival[data-departing]{animation:fox-reveal .51s ease-in both;pointer-events:none}
+.fox-arrival[data-departing] .fox-arrival-actions{visibility:hidden}
 .fox-arrival[data-departing] .fox-emblem{animation:fox-pass .53s cubic-bezier(.55,.08,.85,.38) both}
 @keyframes fox-emerge{from{opacity:.15;transform:translateY(12px) scale(.91)}to{opacity:1;transform:none}}
 @keyframes fox-pass{to{transform:scale(1.42) translateY(-4%)}}
