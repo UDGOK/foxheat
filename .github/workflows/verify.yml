@@ -1,0 +1,26 @@
+name: Verify Fox service desk
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      STRAPI_TELEMETRY_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/setup.js ci@example.test > /dev/null
+      - run: npm run build
+      - name: Verify the live Strapi API
+        run: |
+          npm start > /tmp/fox-strapi.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          node scripts/smoke.js || { tail -100 /tmp/fox-strapi.log; exit 1; }
+

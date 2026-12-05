@@ -1,0 +1,32 @@
+{
+  "kind": "collectionType",
+  "collectionName": "fox_field_records",
+  "info": {
+    "singularName": "field-record",
+    "pluralName": "field-records",
+    "displayName": "Service record"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "recordKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "payload": {
+      "type": "json",
+      "required": true,
+      "private": true
+    }
+  }
+}
