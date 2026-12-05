@@ -44,6 +44,7 @@ export default function Home() {
     <div className="chapters">
       {services.map(([id,title,description],i) => <article className={'chapter'+(inspecting===id?' inspecting':'')} key={id} id={id}>
         <img className="scene-photo" src={'/scenes/'+id+'.webp'} loading="lazy" decoding="async" alt="" />
+        {id==='heating' && <div className="thermal-haze" aria-hidden="true" />}
         <div className="copy"><div className="eyebrow">FOX SERVICE COLLECTION · {String(i+1).padStart(2,'0')} / 06</div>
           <h2>{title}</h2><p>{description}</p>
           <a className="book" href={'/desk.html?service='+id}>Request service ↗</a>

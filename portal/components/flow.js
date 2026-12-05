@@ -11,6 +11,7 @@ export function createFlow(canvas, isHeating, inspection) {
   const scene=new T.Scene();
   const pmrem=new T.PMREMGenerator(renderer),studio=new RoomEnvironment();
   const reflection=pmrem.fromScene(studio,.07);
+  renderer.setClearColor(0x000000,0);renderer.autoClear=false;
   scene.environment=reflection.texture;studio.dispose();pmrem.dispose();
   scene.fog=new T.FogExp2(0x13201f,.051);
   const camera=new T.PerspectiveCamera(42,1,.1,90);
@@ -75,8 +76,7 @@ export function createFlow(canvas, isHeating, inspection) {
     }
     positions.needsUpdate=true;
     renderer.clear();
-    plates.draw(renderer,width,canvas.clientHeight,time,drift,reduced.matches,p);
-    renderer.clearDepth();
+    plates.draw(drift,reduced.matches,p);
     renderer.render(scene,camera);
     if(!reduced.matches&&!document.hidden)frame=requestAnimationFrame(render);
   }
@@ -103,6 +103,6 @@ export function createFlow(canvas, isHeating, inspection) {
     document.removeEventListener('visibilitychange',refresh);reduced.removeEventListener('change',refresh);
     const assets=new Set();scene.traverse(obj=>{if(obj.geometry)assets.add(obj.geometry);if(obj.material)assets.add(obj.material);});
     window.removeEventListener('pointermove',pointer);
-    plates.dispose();mote.dispose();reflection.dispose();assets.forEach(asset=>asset.dispose());renderer.dispose();
+    mote.dispose();reflection.dispose();assets.forEach(asset=>asset.dispose());renderer.dispose();
   }};
 }
