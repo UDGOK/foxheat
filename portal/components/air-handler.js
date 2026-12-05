@@ -58,8 +58,8 @@ export function buildHandler(scene){
     expansion=still?spread:T.MathUtils.lerp(expansion,spread,.11);
     yaw=still?turn:T.MathUtils.lerp(yaw,turn,.12);
     root.rotation.set(.14,-.72+yaw,.025);
-    root.position.set(narrow?0:aspect*1.13,narrow?.44:.16,-.55);
-    root.scale.setScalar(narrow?Math.min(.84,aspect*1.54):1.12);
+    root.position.set(narrow?0:aspect*1.13,narrow?-.24:.16,-.55);
+    root.scale.setScalar(narrow?Math.min(.78,aspect*1.43):1.12);
     grille.position.z=.43+expansion*1.31;coil.position.z=-.42-expansion*1.32;
     rotor.rotation.z=t*1.9;
   }};
